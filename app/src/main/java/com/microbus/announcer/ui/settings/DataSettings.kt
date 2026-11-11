@@ -93,7 +93,6 @@ class DataSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         Surface(

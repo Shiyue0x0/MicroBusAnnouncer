@@ -116,7 +116,6 @@ class ESSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
 

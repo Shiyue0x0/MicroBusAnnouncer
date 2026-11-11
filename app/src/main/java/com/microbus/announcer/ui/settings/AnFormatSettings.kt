@@ -78,7 +78,6 @@ class AnFormatSettings : Fragment() {
 
 
     @Composable
-    @Preview
     fun MainView() {
 
         val customLangList = utils.getLangList()

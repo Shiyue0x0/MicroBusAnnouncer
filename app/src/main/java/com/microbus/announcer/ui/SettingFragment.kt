@@ -63,7 +63,6 @@ class SettingFragment : Fragment() {
 
 
     @Composable
-    @Preview
     fun MainUI() {
 
         data class ArrowPreferenceItem(

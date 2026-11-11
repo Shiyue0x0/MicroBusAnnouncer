@@ -77,7 +77,6 @@ class NavigationSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
 

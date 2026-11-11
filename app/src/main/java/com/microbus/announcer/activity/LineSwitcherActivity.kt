@@ -3,7 +3,6 @@ package com.microbus.announcer.activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -46,7 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -138,7 +136,6 @@ class LineSwitcherActivity : BaseActivity() {
 
 
     @Composable
-    @Preview
     fun MainView() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
         MiuixTheme(
@@ -148,7 +145,6 @@ class LineSwitcherActivity : BaseActivity() {
             val (searchText, setSearchText) = remember { mutableStateOf("") }
 
             Scaffold(
-
                 topBar = {
                     AnSmallTopAppBar(this, getString(R.string.switch_line),)
                 },
@@ -760,7 +756,7 @@ class LineSwitcherActivity : BaseActivity() {
                 res.busLines.filter { it.busLineName.substringBefore("(") == name.substringBefore("(") }
             val beginIndex = res.busLines.indexOf(busLines.first())
             val endIndex = res.busLines.indexOf(busLines.last())
-            val line = getOnlineLine(res, beginIndex, endIndex, index * -1)
+            val line = utils.getOnlineLine(res, beginIndex, endIndex, index * -1, totalCloudStationList)
 
             cloudLineNameToIdMap[line.name] =
                 Pair(res.busLines[beginIndex].busLineId, res.busLines[endIndex].busLineId)
@@ -772,62 +768,6 @@ class LineSwitcherActivity : BaseActivity() {
 
         return lineList
 
-    }
-
-    fun getOnlineLine(
-        res: BusLineResult, beginIndex: Int, endIndex: Int, lineId: Int
-    ): Line {
-        var upLineStationStr = ""
-        var downLineStationStr = ""
-
-        for (x in beginIndex..endIndex) {
-            Log.d(
-                tag,
-                res.busLines[x].toString()
-            )
-            for (i in res.busLines[x].busStations.indices) {
-                Log.d(
-                    tag, "${res.busLines[x].busStations[i].busStationName}" +
-                            "\t\t${res.busLines[x].busStations[i].latLonPoint.longitude}" +
-                            "\t${res.busLines[x].busStations[i].latLonPoint.latitude}"
-                )
-                val busStation = res.busLines[x].busStations[i]
-                val id = -totalCloudStationList.size - 1
-                totalCloudStationList.add(
-                    Station(
-                        id,
-                        busStation.busStationName,
-                        "",
-                        busStation.latLonPoint.longitude,
-                        busStation.latLonPoint.latitude,
-                        "B"
-                    )
-                )
-                when (x) {
-                    beginIndex ->
-                        upLineStationStr += "$id "
-
-                    endIndex ->
-                        downLineStationStr += "$id "
-                }
-            }
-        }
-//        utils.showMsg(upLineStationStr)
-
-        val line = Line(
-            lineId,
-            res.busLines[beginIndex].busLineName,
-            upLineStationStr,
-            downLineStationStr,
-            false
-        )
-
-        // 单向路线
-        if (beginIndex == endIndex) {
-            line.downLineStation = line.upLineStation
-        }
-
-        return line
     }
 
     fun finishAndLoadLocalLine(lineId: Int) {
@@ -851,11 +791,6 @@ class LineSwitcherActivity : BaseActivity() {
 
         val originLineName = line.name
 //        Log.d("L794", "${line.name}")
-
-        line.name = line.name
-            .substringBefore("(")
-            .split("路", "号", "线")
-            .first()
 
         // 获取云端站点
         val lineStationIdList =

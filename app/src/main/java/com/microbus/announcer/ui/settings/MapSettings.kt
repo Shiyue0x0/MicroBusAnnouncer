@@ -77,7 +77,6 @@ MapSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
 

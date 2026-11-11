@@ -129,7 +129,6 @@ import com.amap.api.maps.model.MultiPointOverlay
 import com.amap.api.maps.model.MultiPointOverlayOptions
 import com.amap.api.maps.model.MyLocationStyle
 import com.amap.api.services.busline.BusLineQuery
-import com.amap.api.services.busline.BusLineResult
 import com.amap.api.services.busline.BusLineSearch
 import com.amap.api.services.core.LatLonPoint
 import com.amap.api.services.route.BusRouteResult
@@ -423,7 +422,7 @@ class MainFragment : Fragment() {
                             }
 
                             this.cloudStationList = cloudStationList
-
+                            line.name = getOnlineLineName(line.name)
                             setLine(line)
                             utils.haptic(binding.root)
 
@@ -1264,11 +1263,12 @@ class MainFragment : Fragment() {
 
         if (!mockLocation) {
             locationClient.setLocationListener { location ->
-                if (location.errorCode == 0)
+                if (location.errorCode == 0) {
                     if (utils.getIsEnableOnlineNavigation()) {
                         navigationService.onLocationChanged(location)
                     }
-                onMyLocationChange(location)
+                    onMyLocationChange(location)
+                }
             }
             locationClient.startLocation()
         }
@@ -2364,8 +2364,9 @@ class MainFragment : Fragment() {
                         if (res.busLines.isNotEmpty()) {
 //                            Log.d(tag, res.query.queryString)
                             // 上行
+//                            val onlineLine = getOnlineLine(res, 0, 0)
                             if (i == 0) {
-                                val line = getOnlineLine(res, 0, 0)
+                                val line = utils.getOnlineLine(res, 0, 0, 0, cloudStationList)
                                 onlineLine.upLineStation = line.upLineStation
                                 onlineLine.name = line.name
                             }
@@ -2374,7 +2375,13 @@ class MainFragment : Fragment() {
                                 // 下行
                                 if (onlineLineUpId != onlineLineDownId) {
                                     onlineLine.downLineStation =
-                                        getOnlineLine(res, 0, 0).upLineStation
+                                        utils.getOnlineLine(
+                                            res,
+                                            0,
+                                            0,
+                                            i * -1,
+                                            cloudStationList
+                                        ).upLineStation
                                 }
                                 // 单向路线
                                 else {
@@ -2385,6 +2392,7 @@ class MainFragment : Fragment() {
 
                             requireActivity().runOnUiThread {
                                 if (!hasLoad && onlineLine.upLineStation != "" && onlineLine.downLineStation != "") {
+                                    onlineLine.name = getOnlineLineName(onlineLine.name)
                                     setLine(onlineLine, false)
                                     utils.haptic(binding.root)
                                     hasLoad = true
@@ -3186,70 +3194,6 @@ class MainFragment : Fragment() {
 
     }
 
-    fun getOnlineLine(
-        res: BusLineResult, beginIndex: Int, endIndex: Int
-    ): Line {
-        var upLineStationStr = ""
-        var downLineStationStr = ""
-
-        for (x in beginIndex..endIndex) {
-            Log.d(
-                tag,
-                res.busLines[x].toString()
-            )
-            for (i in res.busLines[x].busStations.indices) {
-                Log.d(
-                    tag, "${res.busLines[x].busStations[i].busStationName}" +
-                            "\t\t${res.busLines[x].busStations[i].latLonPoint.longitude}" +
-                            "\t${res.busLines[x].busStations[i].latLonPoint.latitude}"
-                )
-                val busStation = res.busLines[x].busStations[i]
-                var enName = busStation.busStationName
-                val localStation =
-                    stationDatabaseHelper.queryByCnName(busStation.busStationName)
-                if (localStation.isNotEmpty()) {
-                    enName = localStation.first().enName
-                }
-
-                val id = -cloudStationList.size - 1
-                cloudStationList.add(
-                    Station(
-                        id,
-                        busStation.busStationName,
-                        enName,
-                        busStation.latLonPoint.longitude,
-                        busStation.latLonPoint.latitude,
-                        "B"
-                    )
-                )
-                when (x) {
-                    beginIndex ->
-                        upLineStationStr += "$id "
-
-                    endIndex ->
-                        downLineStationStr += "$id "
-                }
-            }
-        }
-//        utils.showMsg(upLineStationStr)
-
-        val line = Line(
-            -1,
-            res.busLines[beginIndex].busLineName.substringBefore("(").split("路", "号", "线")
-                .first(),
-            upLineStationStr,
-            downLineStationStr,
-            false
-        )
-
-        // 单向路线
-        if (beginIndex == endIndex) {
-            line.downLineStation = line.upLineStation
-        }
-
-        return line
-    }
-
     fun reverseLineDirection() {
         val checkedId = if (binding.lineDirectionBtnUp.isChecked)
             binding.lineDirectionBtnDown.id
@@ -3919,6 +3863,12 @@ class MainFragment : Fragment() {
             )
         intent.putExtra("currentLineId", currentLine.id)
         startLineSwitcherForResult.launch(intent)
+    }
+
+    private fun getOnlineLineName(name: String): String {
+        return name.substringBefore("(")
+            .split("路", "号", "线")
+            .first()
     }
 
 }

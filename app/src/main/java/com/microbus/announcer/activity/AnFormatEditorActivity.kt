@@ -302,7 +302,6 @@ class AnFormatEditorActivity : BaseActivity() {
 
 
     @Composable
-    @Preview
     private fun MainView() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
         MiuixTheme(

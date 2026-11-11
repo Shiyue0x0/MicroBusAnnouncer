@@ -12,7 +12,7 @@ class StationDatabaseHelper private constructor(
     context: Context?,
     dbName: String = context?.getExternalFilesDir("")?.path + "/database/station.db"
 ) :
-    DatabaseHelper(context, dbName, 2) {
+    DatabaseHelper(context, dbName, 3) {
 
     private val tableName = "station"
 
@@ -56,6 +56,18 @@ class StationDatabaseHelper private constructor(
             }
         }
 
+        // 自 Version 3 起，新增cloudId
+        if (oldVersion < 3) {
+            try {
+                val alterSql = "ALTER TABLE $tableName ADD COLUMN cloudId VARCHAR DEFAULT '';"
+                db?.execSQL(alterSql)
+                Log.d(tag, "数据库升级：已添加列 cloudId")
+            } catch (e: SQLException) {
+                // 列已存在时忽略异常（保证向下兼容）
+                Log.d(tag, "列 cloudId 已存在，跳过添加")
+            }
+        }
+
     }
 
     fun insert(station: Station): Long {
@@ -66,6 +78,7 @@ class StationDatabaseHelper private constructor(
         values.put("latitude", station.latitude)
         values.put("type", station.type)
         values.put("bearing", station.bearing)
+        values.put("cloudId", station.cloudId)
 
         val result = readableDatabase.insert(tableName, null, values)
         if (result > 0)
@@ -165,6 +178,7 @@ class StationDatabaseHelper private constructor(
         val idxLatitude = cursor.getColumnIndexOrThrow("latitude")
         val idxType = cursor.getColumnIndexOrThrow("type")
         val idxBearing = cursor.getColumnIndexOrThrow("bearing")
+        val idxCloudId = cursor.getColumnIndexOrThrow("cloudId")
 
         while (cursor.moveToNext()) {
             if (count == cursorCount) {
@@ -175,7 +189,8 @@ class StationDatabaseHelper private constructor(
                     longitude = cursor.getDouble(idxLongitude),
                     latitude = cursor.getDouble(idxLatitude),
                     type = if (cursor.isNull(idxType)) "B" else cursor.getString(idxType) ?: "B",
-                    bearing = if (cursor.isNull(idxBearing)) -1.0 else cursor.getDouble(idxBearing)
+                    bearing = if (cursor.isNull(idxBearing)) -1.0 else cursor.getDouble(idxBearing),
+                    cloudId = if (cursor.isNull(idxCloudId)) "" else cursor.getString(idxCloudId) ?: ""
                 )
             }
             cursorCount++
@@ -223,6 +238,7 @@ class StationDatabaseHelper private constructor(
             put("latitude", station.latitude)
             put("type", station.type)
             put("bearing", station.bearing)
+            put("cloudId", station.cloudId)
         }
         db.update(tableName, values, "id=?", arrayOf(id.toString()))
     }
@@ -278,6 +294,7 @@ class StationDatabaseHelper private constructor(
         val idxLatitude = cursor.getColumnIndexOrThrow("latitude")
         val idxType = cursor.getColumnIndexOrThrow("type")
         val idxBearing = cursor.getColumnIndexOrThrow("bearing")
+        val idxCloudId = cursor.getColumnIndexOrThrow("cloudId")
 
         val list = ArrayList<Station>(cursor.count)
         while (cursor.moveToNext()) {
@@ -289,7 +306,8 @@ class StationDatabaseHelper private constructor(
                     longitude = cursor.getDouble(idxLongitude),
                     latitude = cursor.getDouble(idxLatitude),
                     type = if (cursor.isNull(idxType)) "B" else cursor.getString(idxType) ?: "B",
-                    bearing = if (cursor.isNull(idxBearing)) -1.0 else cursor.getDouble(idxBearing)
+                    bearing = if (cursor.isNull(idxBearing)) -1.0 else cursor.getDouble(idxBearing),
+                    cloudId = if (cursor.isNull(idxCloudId)) "" else cursor.getString(idxCloudId) ?: ""
                 )
             )
         }

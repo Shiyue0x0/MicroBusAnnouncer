@@ -121,7 +121,6 @@ class SystemSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         val (lang, setLang) = remember {

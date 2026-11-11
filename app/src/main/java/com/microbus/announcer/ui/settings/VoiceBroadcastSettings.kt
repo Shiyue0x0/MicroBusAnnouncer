@@ -103,7 +103,6 @@ class VoiceBroadcastSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
 

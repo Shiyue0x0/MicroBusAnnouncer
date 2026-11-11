@@ -292,7 +292,6 @@ class LineEditorActivity : BaseActivity() {
     // —— UI ——
 
     @Composable
-    @Preview
     private fun MainView() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
         MiuixTheme(controller = controller) {

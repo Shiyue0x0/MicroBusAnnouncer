@@ -91,7 +91,6 @@ class TranslationSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         val (isEnableOnlineTranslation, setIsEnableOnlineTranslation) = remember {

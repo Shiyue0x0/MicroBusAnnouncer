@@ -121,7 +121,6 @@ class AnnouncementLibrarySettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         val (announcementLibrary, setAnnouncementLibrary) = remember {

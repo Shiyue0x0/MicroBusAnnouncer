@@ -69,6 +69,7 @@ import android.os.Looper
 import com.amap.api.maps.AMap
 import com.amap.api.maps.AMap.MAP_TYPE_NIGHT
 import com.amap.api.maps.AMap.MAP_TYPE_NORMAL
+import com.amap.api.services.busline.BusLineResult
 import com.microbus.announcer.service.LinePathAndStationPointService
 
 class Utils(private val context: Context) {
@@ -1169,6 +1170,9 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
     }
 
     fun showRequestLocationPermissionDialog(permissionManager: PermissionManager) {
+
+        Log.d("showRequestLocationPermissionDialog", Log.getStackTraceString(Throwable()))
+
         try {
             MaterialAlertDialogBuilder(context, R.style.CustomAlertDialogStyle)
                 .setTitle("要启用定位服务吗？")
@@ -1812,6 +1816,73 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             }
             return LinePathAndStationPointService.MapZoomLevel.LAGER
         }
+    }
+
+    fun getOnlineLine(
+        res: BusLineResult,
+        beginIndex: Int,
+        endIndex: Int,
+        lineId: Int,
+        totalCloudStationList: ArrayList<Station>
+    ): Line {
+        var upLineStationStr = ""
+        var downLineStationStr = ""
+
+        for (x in beginIndex..endIndex) {
+            Log.d(
+                tag,
+                res.busLines[x].toString()
+            )
+            for (i in res.busLines[x].busStations.indices) {
+                val busStation = res.busLines[x].busStations[i]
+                Log.d("onlineLine", buildString {
+                    append(busStation.busStationId)
+                    append("\t")
+                    append(busStation.busStationName)
+                    append('\t')
+                    append(busStation.latLonPoint.longitude)
+                    append('\t')
+                    append(busStation.latLonPoint.latitude)
+                })
+                val id = -totalCloudStationList.size - 1
+                val onlineStation = Station(
+                    id,
+                    busStation.busStationName,
+                    "",
+                    busStation.latLonPoint.longitude,
+                    busStation.latLonPoint.latitude,
+                    "B",
+                    cloudId = busStation.busStationId
+                )
+
+
+
+                totalCloudStationList.add(onlineStation)
+                when (x) {
+                    beginIndex ->
+                        upLineStationStr += "$id "
+
+                    endIndex ->
+                        downLineStationStr += "$id "
+                }
+            }
+        }
+//        utils.showMsg(upLineStationStr)
+
+        val line = Line(
+            lineId,
+            res.busLines[beginIndex].busLineName,
+            upLineStationStr,
+            downLineStationStr,
+            false
+        )
+
+        // 单向路线
+        if (beginIndex == endIndex) {
+            line.downLineStation = line.upLineStation
+        }
+
+        return line
     }
 
 }

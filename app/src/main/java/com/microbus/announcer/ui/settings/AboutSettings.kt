@@ -79,7 +79,6 @@ class AboutSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         Surface(
@@ -125,7 +124,6 @@ class AboutSettings : Fragment() {
 
 
     @Composable
-    @Preview
     fun AboutItem() {
 
         val info = requireContext().packageManager.getPackageInfo(requireContext().packageName, 0)

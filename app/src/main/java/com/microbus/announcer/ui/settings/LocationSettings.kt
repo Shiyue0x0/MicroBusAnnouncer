@@ -91,7 +91,6 @@ LocationSettings : Fragment() {
     }
 
     @Composable
-    @Preview
     fun MainView() {
 
         val lineStationRangeMap = mutableMapOf<Pair<String, String>, MutableFloatState>()
