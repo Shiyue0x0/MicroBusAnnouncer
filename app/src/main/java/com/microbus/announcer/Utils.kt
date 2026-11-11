@@ -18,7 +18,6 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Environment
@@ -1650,7 +1649,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             color = Color.WHITE
             textSize = size * 0.6f
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = context.resources.getFont(R.font.galano_grotesque_bold)
         }
 
         val paintText = getTextByWidth(text, size * 0.6f, size * 0.6f * 2)
@@ -1886,4 +1885,3 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
     }
 
 }
-
