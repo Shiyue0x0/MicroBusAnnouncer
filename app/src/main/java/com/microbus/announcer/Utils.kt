@@ -70,6 +70,9 @@ import com.amap.api.maps.AMap.MAP_TYPE_NIGHT
 import com.amap.api.maps.AMap.MAP_TYPE_NORMAL
 import com.amap.api.services.busline.BusLineResult
 import com.microbus.announcer.service.LinePathAndStationPointService
+import com.microbus.announcer.ui.font.GalanoGrotesqueBold
+import top.yukonga.miuix.kmp.theme.TextStyles
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 
 class Utils(private val context: Context) {
 
@@ -193,6 +196,17 @@ class Utils(private val context: Context) {
      */
     fun getNotice(): Boolean {
         return prefs.getBoolean("notice", true)
+    }
+
+    /**
+     * 从设置中获取站点列表是否显示该站点的线路名
+     */
+    fun getIsShowStationLineNames(): Boolean {
+        return prefs.getBoolean("showStationLineNames", true)
+    }
+
+    fun setShowStationLineNames(show: Boolean) {
+        prefs.edit { putBoolean("showStationLineNames", show) }
     }
 
     /**
@@ -1501,7 +1515,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
     /**
      * 根据[sourceText]从[voiceTextList]中查找播报使用的文本
      * jsonObject格式：{"sourceText":"Xinyi Market","voiceText":"信义 Market"}
-     * @param sourceText 要查找的中文名
+     * @param sourceText 要查找的文本
      * @return 对应的播报文本
      * 查找失败，则返回文本
      * */
@@ -1528,13 +1542,9 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         val voiceList = voiceTextList
 
         for (voice in voiceList) {
-
             val obj = voice.asJsonObject
-
-
             if (obj.get("sourceText") == null || obj.get("sourceText").asString != sourceText)
                 continue
-
             return obj.get("voiceText").asString
         }
 
@@ -1649,7 +1659,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             color = Color.WHITE
             textSize = size * 0.6f
             textAlign = Paint.Align.CENTER
-            typeface = context.resources.getFont(R.font.galano_grotesque_bold)
+//            typeface = context.resources.getFont(R.font.galano_grotesque_bold)
         }
 
         val paintText = getTextByWidth(text, size * 0.6f, size * 0.6f * 2)
@@ -1687,8 +1697,11 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         return !rect.isEmpty
     }
 
-    fun applyOrientation(orientation: Int, view: View) {
-        val marginDp = when (orientation) {
+    fun getBottom(): Float {
+
+        val orientation = context.resources.configuration.orientation
+
+        return when (orientation) {
             Configuration.ORIENTATION_LANDSCAPE -> {
                 // 横屏逻辑
                 16f
@@ -1702,6 +1715,10 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             else -> 16f
 
         }
+    }
+
+    fun applyOrientation(view: View) {
+        val marginDp = getBottom()
         setViewMarginBottom(view, marginDp)
 
     }
@@ -1883,5 +1900,27 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
 
         return line
     }
+
+    private val normalFontFamily = GalanoGrotesqueBold.build()
+
+    fun buildGalanoTextStyles(): TextStyles =
+        defaultTextStyles().let { base ->
+            base.copy(
+                main = base.main.copy(fontFamily = normalFontFamily),
+                paragraph = base.paragraph.copy(fontFamily = normalFontFamily),
+                body1 = base.body1.copy(fontFamily = normalFontFamily),
+                body2 = base.body2.copy(fontFamily = normalFontFamily),
+                button = base.button.copy(fontFamily = normalFontFamily),
+                footnote1 = base.footnote1.copy(fontFamily = normalFontFamily),
+                footnote2 = base.footnote2.copy(fontFamily = normalFontFamily),
+                headline1 = base.headline1.copy(fontFamily = normalFontFamily),
+                headline2 = base.headline2.copy(fontFamily = normalFontFamily),
+                subtitle = base.subtitle.copy(fontFamily = normalFontFamily),
+                title1 = base.title1.copy(fontFamily = normalFontFamily),
+                title2 = base.title2.copy(fontFamily = normalFontFamily),
+                title3 = base.title3.copy(fontFamily = normalFontFamily),
+                title4 = base.title4.copy(fontFamily = normalFontFamily)
+            )
+        }
 
 }

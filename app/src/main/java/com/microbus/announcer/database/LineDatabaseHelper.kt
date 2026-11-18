@@ -65,7 +65,7 @@ class LineDatabaseHelper private constructor(
         values.put("name", line.name)
         values.put("upLineStation", line.upLineStation)
         values.put("downLineStation", line.downLineStation)
-        values.put("isUpAndDownInvert", line.isUpAndDownInvert)
+        values.put("isUpAndDownInvert", true)
         values.put("type", line.type)
         values.put("isRingRoute", line.isRingRoute)
 
@@ -152,7 +152,7 @@ class LineDatabaseHelper private constructor(
             put("name", line.name)
             put("upLineStation", line.upLineStation)
             put("downLineStation", line.downLineStation)
-            put("isUpAndDownInvert", if (line.isUpAndDownInvert) 1 else 0)
+//            put("isUpAndDownInvert", if (line.isUpAndDownInvert) 1 else 0)
             put("type", line.type)
             put("isRingRoute", if (line.isRingRoute) 1 else 0)
         }

@@ -1,12 +1,18 @@
 package com.microbus.announcer.ui
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,11 +21,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import androidx.preference.PreferenceManager
 import com.microbus.announcer.R
 import com.microbus.announcer.ScrollEventBus
 import com.microbus.announcer.Utils
@@ -45,7 +58,10 @@ import com.microbus.announcer.bean.Station
 import com.microbus.announcer.database.LineDatabaseHelper
 import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.ui.compose.NavHelpBox
-import com.microbus.announcer.ui.font.GalanoGrotesqueBold
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import my.nanihadesuka.compose.LazyColumnScrollbar
+import my.nanihadesuka.compose.ScrollbarSettings
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
@@ -62,30 +78,9 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.TextStyles
-import top.yukonga.miuix.kmp.theme.defaultTextStyles
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
-private val StationFontFamily = GalanoGrotesqueBold.build()
-
-private fun buildGalanoTextStyles(): TextStyles =
-    defaultTextStyles().let { base ->
-        base.copy(
-            main = base.main.copy(fontFamily = StationFontFamily),
-            paragraph = base.paragraph.copy(fontFamily = StationFontFamily),
-            body1 = base.body1.copy(fontFamily = StationFontFamily),
-            body2 = base.body2.copy(fontFamily = StationFontFamily),
-            button = base.button.copy(fontFamily = StationFontFamily),
-            footnote1 = base.footnote1.copy(fontFamily = StationFontFamily),
-            footnote2 = base.footnote2.copy(fontFamily = StationFontFamily),
-            headline1 = base.headline1.copy(fontFamily = StationFontFamily),
-            headline2 = base.headline2.copy(fontFamily = StationFontFamily),
-            subtitle = base.subtitle.copy(fontFamily = StationFontFamily),
-            title1 = base.title1.copy(fontFamily = StationFontFamily),
-            title2 = base.title2.copy(fontFamily = StationFontFamily),
-            title3 = base.title3.copy(fontFamily = StationFontFamily),
-            title4 = base.title4.copy(fontFamily = StationFontFamily)
-        )
-    }
 
 class StationFragment : Fragment() {
 
@@ -95,6 +90,19 @@ class StationFragment : Fragment() {
 
     private var searchText by mutableStateOf("")
     private var refreshKey by mutableIntStateOf(0)
+
+    // 是否为 ViewPager2 当前展示的页（非当前页时不滚动）
+    private var isCurrentPage by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        isCurrentPage = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        isCurrentPage = false
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -125,8 +133,23 @@ class StationFragment : Fragment() {
         //下拉刷新的状态
         var refreshing by remember { mutableStateOf(false) }
 
+        //是否显示站点卡片下方的线路名（跟随系统设置开关）
+        val prefs = remember { PreferenceManager.getDefaultSharedPreferences(requireContext()) }
+        var showStationLineNames by remember {
+            mutableStateOf(utils.getIsShowStationLineNames())
+        }
+        DisposableEffect(prefs) {
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == "showStationLineNames") {
+                    showStationLineNames = utils.getIsShowStationLineNames()
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+
         //自定义主题：仅覆盖文本样式使用 galano 字体，保留继承的配色
-        val customTextStyles = remember { buildGalanoTextStyles() }
+        val customTextStyles = remember { utils.buildGalanoTextStyles() }
 
         //订阅滚动到顶部事件（直接在组合作用域收集，以保证拥有 MonotonicFrameClock）
         LaunchedEffect(Unit) {
@@ -204,51 +227,64 @@ class StationFragment : Fragment() {
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
 
-                            LazyColumn(
+                            LazyColumnScrollbar(
                                 state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 4.dp,
-                                    bottom = 96.dp
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                settings = ScrollbarSettings.Default.copy(
+                                    thumbSelectedColor = MiuixTheme.colorScheme.primary
+                                )
                             ) {
-                                item(key = "header") {
-                                    StationHeaderCard(count = stations.size)
-                                }
-                                items(
-                                    items = stations,
-                                    key = { it.id ?: Int.MIN_VALUE }
-                                ) { station ->
-                                    StationItemCard(
-                                        station = station,
-                                        lines = lines,
-                                        onClick = {
-                                            if (station.id == null || station.id!! <= 0) {
-                                                return@StationItemCard
-                                            }
-                                            val intent = Intent()
-                                                .setAction(utils.tryListeningAnActionName)
-                                                .putExtra(
-                                                    "format",
-                                                    "<mscn${station.id}>|<msen${station.id}>"
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 4.dp,
+                                        bottom = 96.dp
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    item(key = "header") {
+                                        StationHeaderCard(count = stations.size)
+                                    }
+                                    itemsIndexed(
+                                        items = stations,
+                                        key = { _, it -> it.id ?: Int.MIN_VALUE }
+                                    ) { index, station ->
+                                        StationItemCard(
+                                            station = station,
+                                            lines = lines,
+                                            listState = listState,
+                                            itemIndex = index + 1,
+                                            fragmentActive = isCurrentPage,
+                                            showLineNames = showStationLineNames,
+                                            onClick = {
+                                                if (station.id == null || station.id!! <= 0) {
+                                                    return@StationItemCard
+                                                }
+                                                val intent = Intent()
+                                                    .setAction(utils.tryListeningAnActionName)
+                                                    .putExtra(
+                                                        "format",
+                                                        "<mscn${station.id}>|<msen${station.id}>"
+                                                    )
+                                                LocalBroadcastManager.getInstance(requireContext())
+                                                    .sendBroadcast(intent)
+                                            },
+                                            onLongClick = {
+                                                utils.showStationDialog(
+                                                    requireActivity(),
+                                                    "update",
+                                                    stationDatabaseHelper.queryById(
+                                                        station.id ?: -1
+                                                    )
+                                                        .first(),
+                                                    onAddDone = { refreshKey++ },
+                                                    onDelDone = { refreshKey++ }
                                                 )
-                                            LocalBroadcastManager.getInstance(requireContext())
-                                                .sendBroadcast(intent)
-                                        },
-                                        onLongClick = {
-                                            utils.showStationDialog(
-                                                requireActivity(),
-                                                "update",
-                                                stationDatabaseHelper.queryById(station.id ?: -1)
-                                                    .first(),
-                                                onAddDone = { refreshKey++ },
-                                                onDelDone = { refreshKey++ }
-                                            )
-                                        }
-                                    )
+                                            }
+                                        )
+                                    }
                                 }
                             }
 
@@ -257,7 +293,7 @@ class StationFragment : Fragment() {
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .imePadding()
-                                    .padding(end = 8.dp, bottom = 16.dp),
+                                    .padding(end = 8.dp, bottom = utils.getBottom().dp),
                                 color = MiuixTheme.colorScheme.secondary
                             ) {
                                 Row(
@@ -302,11 +338,22 @@ class StationFragment : Fragment() {
     private fun StationItemCard(
         station: Station,
         lines: List<Line>,
+        listState: LazyListState,
+        itemIndex: Int,
+        fragmentActive: Boolean,
+        showLineNames: Boolean,
         onClick: () -> Unit,
         onLongClick: () -> Unit
     ) {
         val lineNameList = remember(station, lines) {
             buildLinesForStation(station, lines)
+        }
+
+        // 卡片是否处于列表可视范围内
+        val isVisible by remember {
+            derivedStateOf {
+                listState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex }
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -347,19 +394,68 @@ class StationFragment : Fragment() {
                         )
 
                         if (station.enName.isNotBlank()) {
-                            Text(
-                                text = " ${station.enName}",
-                                fontSize = 18.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            BoxWithConstraints(
                                 modifier = Modifier.weight(1f)
-                            )
+                            ) {
+                                val scrollState = rememberScrollState()
+                                val density = LocalDensity.current
+                                val containerWidth = with(density) { maxWidth.roundToPx() }
+                                var textWidth by remember { mutableIntStateOf(0) }
+
+                                // 仅当前页且可视范围内、文本超出容器宽度时，自动横向滚动（跑马灯）
+                                // 匀速滚动：按固定速度换算时长，各站点速度一致
+                                val speedPxPerMs = 0.1f // 0.05px/ms = 50px/秒
+                                LaunchedEffect(
+                                    fragmentActive,
+                                    isVisible,
+                                    textWidth,
+                                    containerWidth
+                                ) {
+                                    if (fragmentActive && isVisible && textWidth > containerWidth) {
+                                        val scrollRange =
+                                            (textWidth - containerWidth).coerceAtLeast(0)
+                                        val durationMillis =
+                                            (scrollRange / speedPxPerMs).roundToInt()
+                                        while (isActive) {
+                                            Log.d("scrollStationName", station.cnName)
+                                            scrollState.scrollTo(0)
+                                            delay(1000.milliseconds)
+                                            scrollState.animateScrollTo(
+                                                scrollRange,
+                                                animationSpec = tween(
+                                                    durationMillis = durationMillis,
+                                                    easing = LinearEasing
+                                                )
+                                            )
+                                            delay(1500.milliseconds)
+                                        }
+                                    } else {
+                                        // 非当前页或不可见时回到起点，避免无谓滚动
+                                        scrollState.scrollTo(0)
+                                    }
+                                }
+
+                                Box(modifier = Modifier.horizontalScroll(scrollState)) {
+                                    Text(
+                                        text = " ${station.enName}",
+                                        fontSize = 18.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Clip,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        onTextLayout = { result ->
+                                            textWidth = result.size.width
+                                        }
+                                    )
+                                }
+                            }
                         }
+
+
                     }
 
-                    // 先不显示
-                    if (lineNameList.isNotEmpty() && false) {
+                    // 跟随开关显示
+                    if (lineNameList.isNotEmpty() && showLineNames) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(lineNameList) { lineName ->
 //                                Card(
@@ -372,8 +468,10 @@ class StationFragment : Fragment() {
                                     modifier = Modifier.padding(
                                         horizontal = 4.dp,
                                         vertical = 4.dp
+                                    ),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+
                                     )
-                                )
 //                                }
                             }
                         }

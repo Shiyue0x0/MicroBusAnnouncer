@@ -15,14 +15,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import com.microbus.announcer.activity.FragmentContainerActivity
 import com.microbus.announcer.R
 import com.microbus.announcer.Utils
+import com.microbus.announcer.activity.FragmentContainerActivity
 import com.microbus.announcer.ui.settings.AboutSettings
 import com.microbus.announcer.ui.settings.AnFormatSettings
 import com.microbus.announcer.ui.settings.AnnouncementLibrarySettings
@@ -74,7 +73,8 @@ class SettingFragment : Fragment() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
 
         MiuixTheme(
-            controller = controller
+            controller = controller,
+            textStyles = utils.buildGalanoTextStyles()
         ) {
             Scaffold(
                 topBar = {

@@ -178,7 +178,7 @@ class LineFragment : Fragment() {
 
         startCollectingScrollEvents()
 
-        utils.applyOrientation(resources.configuration.orientation, binding.addLineFabCompose)
+        utils.applyOrientation(binding.addLineFabCompose)
 
         return binding.root
     }
@@ -186,7 +186,7 @@ class LineFragment : Fragment() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        utils.applyOrientation(newConfig.orientation, binding.addLineFabCompose)
+        utils.applyOrientation(binding.addLineFabCompose)
     }
 
 

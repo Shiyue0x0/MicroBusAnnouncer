@@ -40,7 +40,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -115,7 +114,7 @@ class AnnouncementLibrarySettings : Fragment() {
 
     }
 
-    enum class httpGetVoiceURLAction {
+    enum class HttpGetVoiceURLAction {
         Add,
         Edit
     }
@@ -215,7 +214,8 @@ class AnnouncementLibrarySettings : Fragment() {
         ) {
             val controller = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(
-                controller = controller
+                controller = controller,
+                textStyles = utils.buildGalanoTextStyles()
             ) {
                 Scaffold(
                     topBar = {
@@ -271,9 +271,9 @@ class AnnouncementLibrarySettings : Fragment() {
                                     PreloadItem()
                                     HTTPGetVoiceURLItemSwitch(httpGetVoiceURL)
                                     if (httpGetVoiceURL != "") {
-                                        AddOrEditHTTPGetVoiceURLItem(httpGetVoiceURLAction.Edit)
+                                        AddOrEditHTTPGetVoiceURLItem(HttpGetVoiceURLAction.Edit)
                                     }
-                                    AddOrEditHTTPGetVoiceURLItem(httpGetVoiceURLAction.Add)
+                                    AddOrEditHTTPGetVoiceURLItem(HttpGetVoiceURLAction.Add)
                                     NetworkDownloadManage()
                                 }
 
@@ -509,10 +509,10 @@ class AnnouncementLibrarySettings : Fragment() {
     }
 
     @Composable
-    fun AddOrEditHTTPGetVoiceURLItem(action: httpGetVoiceURLAction) {
+    fun AddOrEditHTTPGetVoiceURLItem(action: HttpGetVoiceURLAction) {
 
-        val actionName = if (action == httpGetVoiceURLAction.Add) "添加" else "编辑"
-        val painterId = if (action == httpGetVoiceURLAction.Add) R.drawable.add else R.drawable.edit
+        val actionName = if (action == HttpGetVoiceURLAction.Add) "添加" else "编辑"
+        val painterId = if (action == HttpGetVoiceURLAction.Add) R.drawable.add else R.drawable.edit
 
         BaseSettingItem(
             text = "${actionName}网络API",
@@ -521,12 +521,12 @@ class AnnouncementLibrarySettings : Fragment() {
                 val binding = DialogInputBinding.inflate(LayoutInflater.from(context))
                 val voiceUrl = utils.getHTTPGetVoiceURL()
                 var voiceUrlKey = ""
-                if (action == httpGetVoiceURLAction.Edit) {
+                if (action == HttpGetVoiceURLAction.Edit) {
                     voiceUrlKey = utils.getVoiceUrlKey(voiceUrl)
                 }
 
                 val title =
-                    if (action == httpGetVoiceURLAction.Add) "添加" else "编辑：${voiceUrlKey}"
+                    if (action == HttpGetVoiceURLAction.Add) "添加" else "编辑：${voiceUrlKey}"
 
                 val dialog = MaterialAlertDialogBuilder(
                     requireContext(),
@@ -543,7 +543,7 @@ Authorization: key=xxx
 
 {input: "{{text}}"}"""
 
-                if (action == httpGetVoiceURLAction.Edit) {
+                if (action == HttpGetVoiceURLAction.Edit) {
                     binding.editText.setText(voiceUrl)
                 }
 
@@ -572,7 +572,7 @@ Authorization: key=xxx
 
                     val httpGetVoiceURLSet = utils.getHTTPGetVoiceURLSet().toHashSet()
 
-                    if (action == httpGetVoiceURLAction.Add) {
+                    if (action == HttpGetVoiceURLAction.Add) {
                         if (httpGetVoiceURLSet.contains(newVoiceUrlKey)) {
                             utils.showMsg("网络API名称已存在")
                             return@setOnClickListener
@@ -585,7 +585,7 @@ Authorization: key=xxx
                         }
                     }
 
-                    if (action == httpGetVoiceURLAction.Edit) {
+                    if (action == HttpGetVoiceURLAction.Edit) {
 
                         val oldVoiceUrl = httpGetVoiceURLSet.find {
                             it.lineSequence().firstOrNull() == voiceUrlKey

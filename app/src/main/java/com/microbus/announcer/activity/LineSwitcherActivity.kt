@@ -140,6 +140,7 @@ class LineSwitcherActivity : BaseActivity() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
         MiuixTheme(
             controller = controller,
+            textStyles = utils.buildGalanoTextStyles()
         ) {
 
             val (searchText, setSearchText) = remember { mutableStateOf("") }

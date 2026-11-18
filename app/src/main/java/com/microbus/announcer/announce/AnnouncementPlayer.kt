@@ -242,6 +242,7 @@ private constructor(val context: Context) {
     enum class PlayMode {
         /** 立即播放 */
         INTERRUPT,
+
         /** 追加播放，会等待INTERRUPT队列播放完成 */
         APPEND
     }
@@ -497,6 +498,7 @@ private constructor(val context: Context) {
         val exoItem = MediaItem.Builder()
             .setUri(item.filePath)
             .setMediaId(item.filePath)
+            .setTag(item.text)
             .build()
 
         suspendCancellableCoroutine { continuation ->
@@ -673,15 +675,8 @@ private constructor(val context: Context) {
 
     fun showAnSubtitle() {
         val mediaItem = player.currentMediaItem ?: return
-
-        val path = mediaItem.mediaId
-        // blank 播报间隔：不显示字幕
-        if (Regex("^.*/blank/[^/]+\\.pcm$").matches(path)) return
-
-        val fileName = path.split('/').last()
-        val lastDotIndex = fileName.lastIndexOf(".")
-        val text = fileName.take(lastDotIndex)
-
+        val tag = mediaItem.localConfiguration?.tag ?: return
+        val text = tag as String
         utils.showMsg(text, true)
         _playingText.value = text
     }

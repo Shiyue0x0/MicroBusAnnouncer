@@ -106,7 +106,8 @@ class NavigationSettings : Fragment() {
         ) {
             val controller = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(
-                controller = controller
+                controller = controller,
+                textStyles = utils.buildGalanoTextStyles()
             ) {
                 Scaffold(
                     topBar = {

@@ -13,6 +13,7 @@ appcompat = "1.8.0"
 kotlinxSerializationJson = "1.11.0"
 activity = "1.13.0"
 constraintlayout = "2.2.2"
+lazycolumnscrollbar = "3.0.0"
 lifecycleRuntimeCompose = "2.11.0"
 materialVersion = "1.14.0"
 media3Exoplayer = "1.11.1"
@@ -48,6 +49,7 @@ androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefre
 api-navi-xdmap = { module = "com.amap.api:navi-3dmap", version.ref = "naviXdmapVersion" }
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 flexible-bottomsheet-material3 = { module = "com.github.skydoves:flexible-bottomsheet-material3", version.ref = "flexibleBottomsheetMaterial3" }
+lazycolumnscrollbar = { module = "com.github.nanihadesuka.LazyColumnScrollbar:lazycolumnscrollbar", version.ref = "lazycolumnscrollbar" }
 liquidglass = { module = "com.qmdeve.liquidglass:core", version.ref = "coreVersion" }
 easypermissions = { module = "pub.devrel:easypermissions", version.ref = "easypermissions" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }

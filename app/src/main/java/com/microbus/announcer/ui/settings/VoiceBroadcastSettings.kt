@@ -32,7 +32,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
@@ -43,11 +42,11 @@ import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.microbus.announcer.R
 import com.microbus.announcer.Utils
-import com.microbus.announcer.ui.compose.BaseSettingItem
-import com.microbus.announcer.ui.compose.SwitchSettingItem
 import com.microbus.announcer.databinding.DialogInputBinding
 import com.microbus.announcer.databinding.DialogSliderBinding
 import com.microbus.announcer.ui.compose.AnSmallTopAppBar
+import com.microbus.announcer.ui.compose.BaseSettingItem
+import com.microbus.announcer.ui.compose.SwitchSettingItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -182,7 +181,8 @@ class VoiceBroadcastSettings : Fragment() {
         ) {
             val controller = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(
-                controller = controller
+                controller = controller,
+                textStyles = utils.buildGalanoTextStyles()
             ) {
                 Scaffold(
                     topBar = {

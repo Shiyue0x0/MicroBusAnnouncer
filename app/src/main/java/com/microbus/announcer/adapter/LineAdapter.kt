@@ -7,6 +7,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.toArgb
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -21,6 +23,7 @@ import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.databinding.DialogLineInfoBinding
 import com.microbus.announcer.databinding.ItemLineBinding
 import com.microbus.announcer.databinding.ItemLineHeaderBinding
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class LineAdapter(
     private val context: Context,
@@ -83,11 +86,10 @@ class LineAdapter(
         var lineStationList = binding.lineStationList
 //        var lineStationListHost = binding.lineStationListHost
 
+
         init {
             mListener = clickListener
             lineName.setOnClickListener(this)
-
-
 //        binding.lineStationListContainer.setScrollView(binding.lineStationList)
         }
 
@@ -138,7 +140,7 @@ class LineAdapter(
 
     val lineWithDirectionMap = HashMap<Int, Int>()  //<lineId, Direction(0 or 1)>
 
-    @SuppressLint("SetTextI18n")
+    @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
     override fun onBindViewHolder(
         holder: ViewHolder,
         @SuppressLint("RecyclerView") position: Int

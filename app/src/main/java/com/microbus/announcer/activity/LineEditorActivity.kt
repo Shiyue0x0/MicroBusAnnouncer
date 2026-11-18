@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -92,6 +91,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalDismissState
@@ -294,7 +294,10 @@ class LineEditorActivity : BaseActivity() {
     @Composable
     private fun MainView() {
         val controller = remember { ThemeController(ColorSchemeMode.System) }
-        MiuixTheme(controller = controller) {
+        MiuixTheme(
+            controller = controller,
+            textStyles = utils.buildGalanoTextStyles()
+        ) {
             Scaffold(
                 content = { innerPadding ->
                     MainContent(innerPadding)
@@ -834,6 +837,43 @@ class LineEditorActivity : BaseActivity() {
                         contentDescription = "编辑源文本"
                     )
                     Text("源文本")
+                }
+            }
+            Button(
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    color = MiuixTheme.colorScheme.secondaryVariant
+                ),
+                onClick = {
+                    // TODO 保存更改
+                    if (isEditing) {
+                        lineDatabaseHelper.updateById(lineId!!, line)
+                    } else {
+                        // TODO 校验
+                        if (line.name.isBlank()) {
+                            utils.showMsg("请输入路线名")
+                            return@Button
+                        }
+
+                        if (line.type.isBlank()) {
+                            utils.showMsg("请输入路线类型")
+                            return@Button
+                        }
+                        lineDatabaseHelper.insert(line)
+                    }
+                    finish()
+                }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Ok,
+                        modifier = Modifier.size(18.dp),
+                        contentDescription = "完成"
+                    )
+                    Text("完成")
                 }
             }
         }

@@ -829,7 +829,7 @@ class MainFragment : Fragment() {
             }
         }
 
-        utils.applyOrientation(resources.configuration.orientation, binding.floatingView)
+        utils.applyOrientation(binding.floatingView)
     }
 
     private var isVisible = false
@@ -1072,7 +1072,7 @@ class MainFragment : Fragment() {
 //        viewList.add(binding.terminal)
 
         if (!enableLowPowerMode && utils.getIsNavMode()) {
-            viewList.add(binding.navCard)
+//            viewList.add(binding.navCard)
         }
         //显示|隐藏路线站点框和全站点路线按钮（渐出动画）
 //        if (currentLine.name != resources.getString(R.string.line_all) && currentLine.name != resources.getString(
@@ -3075,22 +3075,21 @@ class MainFragment : Fragment() {
             return
         }
 
+        val announcementContext = AnnouncementContext(
+            binding.lineName!!,
+            currentLineStationList,
+            _currentLineStationCount.value,
+            _currentLineStationState.value,
+            currentSpeedKmH,
+            announcementLangList
+        )
+
         audioStreamScope = lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                val announcementContext = AnnouncementContext(
-                    binding.lineName!!,
-                    currentLineStationList,
-                    _currentLineStationCount.value,
-                    _currentLineStationState.value,
-                    currentSpeedKmH,
-                    announcementLangList
-                )
-
-                filePathList = anResolver.resolveAndBuild(format, announcementContext)
-
-                Log.d("L60", "announce: $filePathList")
-                anPlayer.play(filePathList)
-            }
+//            withContext(Dispatchers.IO) {
+            filePathList = anResolver.resolveAndBuild(format, announcementContext)
+            Log.d("L60", "announce: $filePathList")
+            anPlayer.play(filePathList)
+//            }
         }
 
     }
@@ -3750,7 +3749,7 @@ class MainFragment : Fragment() {
         listOf(binding.bottomNavFill).forEach { view ->
             view.layoutParams = view.layoutParams.apply { this.width = width }
             if (utils.getIsShowBottomBar()) {
-                utils.applyOrientation(resources.configuration.orientation, view)
+                utils.applyOrientation(view)
             }
         }
 

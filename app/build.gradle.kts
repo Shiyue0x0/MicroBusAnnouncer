@@ -111,7 +111,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.flexible.bottomsheet.material3)
     implementation(libs.reorderable)
-
+    implementation(libs.lazycolumnscrollbar)
 
     //AMap
     implementation(files("libs/AMap3DMap_11.3.100_AMapSearch_9.8.1_AMapLocation_11.3.101_20260924.jar"))

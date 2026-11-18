@@ -155,6 +155,10 @@ class SystemSettings : Fragment() {
             mutableStateOf(utils.getNotice())
         }
 
+        val (showStationLineNames, setShowStationLineNames) = remember {
+            mutableStateOf(utils.getIsShowStationLineNames())
+        }
+
         val (isNavMode, setIsNavMode) = remember {
             mutableStateOf(utils.getIsNavMode())
         }
@@ -170,6 +174,7 @@ class SystemSettings : Fragment() {
                     "liquidGlass" -> setLiquidGlass(prefs.getBoolean(key, true))
                     "saveBackAfterExit" -> setSaveBackAfterExit(prefs.getBoolean(key, true))
                     "notice" -> setNotice(prefs.getBoolean(key, true))
+                    "showStationLineNames" -> setShowStationLineNames(prefs.getBoolean(key, true))
                     "isNavMode" -> setIsNavMode(prefs.getBoolean(key, false))
 
                 }
@@ -183,7 +188,8 @@ class SystemSettings : Fragment() {
         ) {
             val controller = remember { ThemeController(ColorSchemeMode.System) }
             MiuixTheme(
-                controller = controller
+                controller = controller,
+                textStyles = utils.buildGalanoTextStyles()
             ) {
                 Scaffold(
                     topBar = {
@@ -211,6 +217,10 @@ class SystemSettings : Fragment() {
                                 BottomBarItem(showBottomBar, setShowBottomBar)
                                 SaveBackAfterExitItem(saveBackAfterExit, setSaveBackAfterExit)
                                 NoticeItem(notice, setNotice)
+                                ShowStationLineNamesItem(
+                                    showStationLineNames,
+                                    setShowStationLineNames
+                                )
                                 IsNavModeItem(isNavMode, setIsNavMode)
                                 LineAllStationTypeItem()
                                 RestoreDefaultItem()
@@ -510,6 +520,28 @@ class SystemSettings : Fragment() {
         if (it) {
             permissionManager.requestNoticePermission()
         }
+    }
+
+    @Composable
+    fun ShowStationLineNamesItem(value: Boolean, setValue: (Boolean) -> Unit) {
+        BaseSettingItem(
+            "站点卡片显示线路名",
+            "在站点卡片下方显示经过该站点的线路名",
+            painterResource(id = R.drawable.station),
+            {
+                toggleShowStationLineNames(value, setValue, !value)
+            },
+            rightContain = {
+                SwitchSettingItem(value) {
+                    toggleShowStationLineNames(value, setValue, it)
+                }
+            },
+        )
+    }
+
+    fun toggleShowStationLineNames(value: Boolean, setValue: (Boolean) -> Unit, it: Boolean) {
+        setValue(it)
+        utils.setShowStationLineNames(it)
     }
 
     @Composable
