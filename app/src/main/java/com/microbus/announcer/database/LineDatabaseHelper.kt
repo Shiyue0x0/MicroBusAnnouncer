@@ -12,7 +12,7 @@ class LineDatabaseHelper private constructor(
     context: Context?,
     dbName: String = context?.getExternalFilesDir("")?.path + "/database/line.db"
 ) :
-    DatabaseHelper(context, dbName, 2) {
+    DatabaseHelper(context, dbName, 3) {
 
     private val tableName = "line"
 
@@ -36,6 +36,8 @@ class LineDatabaseHelper private constructor(
                 "name VARCHAR NOT NULL," +
                 "upLineStation VARCHAR NOT NULL," +
                 "downLineStation VARCHAR NOT NULL," +
+                "upCloudLineStation VARCHAR DEFAULT ''," +
+                "downCloudLineStation VARCHAR DEFAULT ''," +
                 "type VARCHAR DEFAULT 'B'," +
                 "isRingRoute BOOLEAN DEFAULT 0," +
                 "isUpAndDownInvert BOOLEAN DEFAULT 0);"
@@ -47,7 +49,7 @@ class LineDatabaseHelper private constructor(
     override fun onUpgrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {
 
         // 自 Version 2 起，新增isRingRoute
-        if (oldVersion  < 2) {
+        if (oldVersion < 2) {
             try {
                 val alterSql = "ALTER TABLE $tableName ADD COLUMN isRingRoute BOOLEAN DEFAULT 0;"
                 db?.execSQL(alterSql)
@@ -58,6 +60,20 @@ class LineDatabaseHelper private constructor(
             }
         }
 
+        // 自 Version 3 起，新增upCloudLineStation/downCloudLineStation
+        if (oldVersion < 3) {
+            try {
+                val alterSql =
+                    "ALTER TABLE $tableName ADD COLUMN upCloudLineStation VARCHAR DEFAULT ''," +
+                            "ALTER TABLE $tableName ADD COLUMN downCloudLineStation VARCHAR DEFAULT '';"
+                db?.execSQL(alterSql)
+                Log.d(tag, "数据库升级：已添加列 upCloudLineStation/downCloudLineStation")
+            } catch (e: SQLException) {
+                // 列已存在时忽略异常（保证向下兼容）
+                Log.d(tag, "列 upCloudLineStation/downCloudLineStation 已存在，跳过添加")
+            }
+        }
+
     }
 
     fun insert(line: Line): Long {
@@ -65,6 +81,8 @@ class LineDatabaseHelper private constructor(
         values.put("name", line.name)
         values.put("upLineStation", line.upLineStation)
         values.put("downLineStation", line.downLineStation)
+        values.put("upCloudLineStation", line.upCloudLineStation)
+        values.put("downCloudLineStation", line.downCloudLineStation)
         values.put("isUpAndDownInvert", true)
         values.put("type", line.type)
         values.put("isRingRoute", line.isRingRoute)
@@ -153,6 +171,8 @@ class LineDatabaseHelper private constructor(
             put("upLineStation", line.upLineStation)
             put("downLineStation", line.downLineStation)
 //            put("isUpAndDownInvert", if (line.isUpAndDownInvert) 1 else 0)
+            put("upCloudLineStation", line.upCloudLineStation)
+            put("downCloudLineStation", line.downCloudLineStation)
             put("type", line.type)
             put("isRingRoute", if (line.isRingRoute) 1 else 0)
         }
@@ -204,8 +224,10 @@ class LineDatabaseHelper private constructor(
         val idxUp = cursor.getColumnIndexOrThrow("upLineStation")
         val idxDown = cursor.getColumnIndexOrThrow("downLineStation")
         val idxInvert = cursor.getColumnIndexOrThrow("isUpAndDownInvert")
-        val idxType = cursor.getColumnIndex("type")            // 新增列，可能不存在
-        val idxRing = cursor.getColumnIndex("isRingRoute")     // 新增列，可能不存在
+        val idxType = cursor.getColumnIndex("type")            // V2新增列，可能不存在
+        val idxRing = cursor.getColumnIndex("isRingRoute")     // V2新增列，可能不存在
+        val idxUpCloudLineStation = cursor.getColumnIndex("upCloudLineStation") // V3新增列，可能不存在
+        val idxDownCloudLineStation = cursor.getColumnIndex("downCloudLineStation") // V3新增列，可能不存在
 
         val list = ArrayList<Line>(cursor.count.coerceAtLeast(0))
 
@@ -220,7 +242,13 @@ class LineDatabaseHelper private constructor(
                     type = if (idxType >= 0 && !c.isNull(idxType)) {
                         c.getString(idxType).orEmpty().ifEmpty { "B" }
                     } else "B",
-                    isRingRoute = idxRing >= 0 && c.getInt(idxRing) == 1
+                    isRingRoute = idxRing >= 0 && c.getInt(idxRing) == 1,
+                    upCloudLineStation = if (idxUpCloudLineStation >= 0 && !c.isNull(idxUpCloudLineStation)) {
+                        c.getString(idxUpCloudLineStation).orEmpty()
+                    } else "",
+                    downCloudLineStation = if (idxDownCloudLineStation >= 0 && !c.isNull(idxDownCloudLineStation)) {
+                        c.getString(idxDownCloudLineStation).orEmpty()
+                    } else ""
                 )
             }
         }

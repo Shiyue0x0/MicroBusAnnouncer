@@ -3,6 +3,7 @@ package com.microbus.announcer.activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import com.microbus.announcer.R
 import com.microbus.announcer.Utils
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
+import com.microbus.announcer.database.CloudStationCache
 import com.microbus.announcer.database.LineDatabaseHelper
 import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.ui.compose.AnSmallTopAppBar
@@ -106,7 +108,7 @@ class LineSwitcherActivity : BaseActivity() {
     private lateinit var stationDatabaseHelper: StationDatabaseHelper
     private lateinit var prefs: SharedPreferences
 
-    private var totalCloudStationList = arrayListOf<Station>()
+//    private var totalCloudStationList = arrayListOf<Station>()
 
     private lateinit var localLineTypeList: List<LocalLineTypeItem>
 
@@ -147,7 +149,7 @@ class LineSwitcherActivity : BaseActivity() {
 
             Scaffold(
                 topBar = {
-                    AnSmallTopAppBar(this, getString(R.string.switch_line),)
+                    AnSmallTopAppBar(this, getString(R.string.switch_line))
                 },
                 content = { innerPadding ->
                     MainContent(searchText, setSearchText, innerPadding)
@@ -615,7 +617,8 @@ class LineSwitcherActivity : BaseActivity() {
                         )
                             .first()
                     lineName = line.name
-                    firstStationName = utils.getStationNameFromCn(firstStation.cnName, "cn", firstStation)
+                    firstStationName =
+                        utils.getStationNameFromCn(firstStation.cnName, "cn", firstStation)
                     endStationName = utils.getStationNameFromCn(endStation.cnName, "cn", endStation)
 
                 }
@@ -719,6 +722,9 @@ class LineSwitcherActivity : BaseActivity() {
             try {
                 val busLineSearch = BusLineSearch(this@LineSwitcherActivity, busLineQuery)
                 val res = busLineSearch.searchBusLine()
+
+
+
                 getCloudLineFromRes(res)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -734,7 +740,9 @@ class LineSwitcherActivity : BaseActivity() {
     var cloudLineNameToIdMap: MutableMap<String, Pair<String, String>> = mutableMapOf()
 
     fun getCloudLineFromRes(res: BusLineResult): List<Line> {
-
+        utils.putCloudStations(res.busLines)
+        Log.d("L708", "putCloudStations ${CloudStationCache.size()}")
+        Log.d("L708", "putCloudStations ${CloudStationCache.getAll()}")
         if (res.busLines.isEmpty()) {
             return emptyList()
         }
@@ -757,7 +765,8 @@ class LineSwitcherActivity : BaseActivity() {
                 res.busLines.filter { it.busLineName.substringBefore("(") == name.substringBefore("(") }
             val beginIndex = res.busLines.indexOf(busLines.first())
             val endIndex = res.busLines.indexOf(busLines.last())
-            val line = utils.getOnlineLine(res, beginIndex, endIndex, index * -1, totalCloudStationList)
+            val line =
+                utils.getOnlineLine(res, beginIndex, endIndex, index * -1)
 
             cloudLineNameToIdMap[line.name] =
                 Pair(res.busLines[beginIndex].busLineId, res.busLines[endIndex].busLineId)
@@ -794,19 +803,20 @@ class LineSwitcherActivity : BaseActivity() {
 //        Log.d("L794", "${line.name}")
 
         // 获取云端站点
-        val lineStationIdList =
-            (line.upLineStation.trim() + " " + line.downLineStation.trim())
+        val lineCloudStationIdList =
+            (line.upCloudLineStation.trim() + " " + line.downCloudLineStation.trim())
                 .trim()
                 .split(" ")
-                .map { it.toIntOrNull() }
 
 //        println("L520 $lineStationIdList")
 
         val cloudStationList = ArrayList<Station>()
 
-        lineStationIdList.forEach { stationId ->
+        lineCloudStationIdList.forEach { cloudStationId ->
 
-            val station = totalCloudStationList.find { station -> station.id == stationId }
+//            val station = totalCloudStationList.find { station -> station.cloudId == cloudStationId }
+            val station = CloudStationCache.get(cloudStationId)
+
             if (station == null) {
                 utils.showMsg("在线路线加载异常")
                 return
@@ -821,6 +831,11 @@ class LineSwitcherActivity : BaseActivity() {
             cloudStationList.add(station)
 
         }
+
+
+        // 云端站点id
+//        line.upCloudLineStation = line.upLineStation.toCloudStations(cloudStationList)
+//        line.downCloudLineStation = line.downLineStation.toCloudStations(cloudStationList)
 
         //
         val sharedPreferences: SharedPreferences =
@@ -839,6 +854,11 @@ class LineSwitcherActivity : BaseActivity() {
         setResult(RESULT_OK, resultIntent)
         finish()
     }
+
+//    private fun String.toCloudStations(cloudStationList: List<Station>): String =
+//        split(" ").joinToString(" ") { id ->
+//            cloudStationList.find { it.id == id.toIntOrNull() }?.cloudId ?: ""
+//        }
 
     fun finishAndSetTemporaryLineName(name: String) {
         val resultIntent = Intent().apply {
@@ -860,5 +880,6 @@ class LineSwitcherActivity : BaseActivity() {
             }
         }
     }
+
 
 }

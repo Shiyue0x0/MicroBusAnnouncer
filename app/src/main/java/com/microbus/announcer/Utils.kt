@@ -68,7 +68,9 @@ import android.os.Looper
 import com.amap.api.maps.AMap
 import com.amap.api.maps.AMap.MAP_TYPE_NIGHT
 import com.amap.api.maps.AMap.MAP_TYPE_NORMAL
+import com.amap.api.services.busline.BusLineItem
 import com.amap.api.services.busline.BusLineResult
+import com.microbus.announcer.database.CloudStationCache
 import com.microbus.announcer.service.LinePathAndStationPointService
 import com.microbus.announcer.ui.font.GalanoGrotesqueBold
 import top.yukonga.miuix.kmp.theme.TextStyles
@@ -901,7 +903,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         }
 
         val line =
-            Line(lineId, name, upLineStation, downLineStation, true, lineType, isRingRoute)
+            Line(lineId, name, upLineStation, downLineStation, "", "", true, lineType, isRingRoute)
 
         if (type == "new") {
             lineDatabaseHelper.insert(line)
@@ -1657,9 +1659,9 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         // 文字
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = size * 0.6f
+            textSize = size * 0.7f
             textAlign = Paint.Align.CENTER
-//            typeface = context.resources.getFont(R.font.galano_grotesque_bold)
+            typeface = context.resources.getFont(R.font.galano_grotesque_bold)
         }
 
         val paintText = getTextByWidth(text, size * 0.6f, size * 0.6f * 2)
@@ -1839,10 +1841,10 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         beginIndex: Int,
         endIndex: Int,
         lineId: Int,
-        totalCloudStationList: ArrayList<Station>
+//        totalCloudStationList: ArrayList<Station>
     ): Line {
-        var upLineStationStr = ""
-        var downLineStationStr = ""
+        var upCloudLineStationStr = ""
+        var downCloudLineStationStr = ""
 
         for (x in beginIndex..endIndex) {
             Log.d(
@@ -1860,26 +1862,28 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                     append('\t')
                     append(busStation.latLonPoint.latitude)
                 })
-                val id = -totalCloudStationList.size - 1
-                val onlineStation = Station(
-                    id,
-                    busStation.busStationName,
-                    "",
-                    busStation.latLonPoint.longitude,
-                    busStation.latLonPoint.latitude,
-                    "B",
-                    cloudId = busStation.busStationId
-                )
+//                val id = -totalCloudStationList.size - 1
+//                val onlineStation = Station(
+//                    id,
+//                    busStation.busStationName,
+//                    "",
+//                    busStation.latLonPoint.longitude,
+//                    busStation.latLonPoint.latitude,
+//                    "B",
+//                    cloudId = busStation.busStationId,
+//                )
 
-
-
-                totalCloudStationList.add(onlineStation)
+//                totalCloudStationList.add(onlineStation)
                 when (x) {
-                    beginIndex ->
-                        upLineStationStr += "$id "
+                    beginIndex -> {
+//                        upLineStationStr += "$id "
+                        upCloudLineStationStr += "${busStation.busStationId} "
+                    }
 
-                    endIndex ->
-                        downLineStationStr += "$id "
+                    endIndex -> {
+//                        downLineStationStr += "$id "
+                        downCloudLineStationStr += "${busStation.busStationId} "
+                    }
                 }
             }
         }
@@ -1888,14 +1892,16 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         val line = Line(
             lineId,
             res.busLines[beginIndex].busLineName,
-            upLineStationStr,
-            downLineStationStr,
+            "",
+            "",
+            upCloudLineStationStr,
+            downCloudLineStationStr,
             false
         )
 
         // 单向路线
         if (beginIndex == endIndex) {
-            line.downLineStation = line.upLineStation
+            line.downCloudLineStation = line.upCloudLineStation
         }
 
         return line
@@ -1922,5 +1928,22 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                 title4 = base.title4.copy(fontFamily = normalFontFamily)
             )
         }
+
+    fun putCloudStations(busLines: List<BusLineItem>) {
+        busLines.forEach { line ->
+            line.busStations.forEach { station ->
+                val cloudStation = Station(
+                    0,
+                    station.busStationName,
+                    "",
+                    station.latLonPoint.longitude,
+                    station.latLonPoint.latitude,
+                    "B",
+                    cloudId = station.busStationId
+                )
+                CloudStationCache.put(cloudStation)
+            }
+        }
+    }
 
 }
