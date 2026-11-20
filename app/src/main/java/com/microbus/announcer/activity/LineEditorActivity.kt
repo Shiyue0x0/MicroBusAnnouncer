@@ -1,7 +1,6 @@
 package com.microbus.announcer.activity
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.LinearEasing
@@ -58,9 +57,8 @@ import com.amap.api.maps.CameraUpdateFactory
 import com.amap.api.maps.MapView
 import com.amap.api.maps.model.CameraPosition
 import com.amap.api.maps.model.LatLng
-import com.microbus.announcer.BaseActivity
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
 import com.microbus.announcer.database.LineDatabaseHelper
@@ -195,7 +193,7 @@ class LineEditorActivity : BaseActivity() {
 
         if (isEditing) {
             val loaded = lineDatabaseHelper.queryById(lineId!!).firstOrNull()
-            Log.d(tag, "initExtra: $loaded")
+//            Log.d(tag, "initExtra: $loaded")
             if (loaded == null) {
                 utils.showMsg("路线不存在")
                 finishWithResult()
@@ -1176,7 +1174,7 @@ class LineEditorActivity : BaseActivity() {
         LaunchedEffect(upEntries, downEntries, currentDir) {
             val map = aMap ?: return@LaunchedEffect
 
-            Log.d("AMapCompose", "currentDir: $currentDir, moveMapToLine: $shouldMoveToLine")
+//            Log.d("AMapCompose", "currentDir: $currentDir, moveMapToLine: $shouldMoveToLine")
 
             val currentEntries = if (currentDir == 0) upEntries else downEntries
             val stationList = currentEntries.map {
@@ -1234,7 +1232,7 @@ class LineEditorActivity : BaseActivity() {
                 marker.title.split("-").firstOrNull() ?: return@setOnMarkerClickListener true
             val stationIndex =
                 marker.title.split("-").lastOrNull() ?: return@setOnMarkerClickListener true
-            Log.d("AMapCompose", "prefix: $prefix, stationIndex: $stationIndex")
+//            Log.d("AMapCompose", "prefix: $prefix, stationIndex: $stationIndex")
 
 
             if (prefix == "line") {

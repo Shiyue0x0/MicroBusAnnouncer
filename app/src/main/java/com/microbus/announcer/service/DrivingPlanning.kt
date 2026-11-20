@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 
 class DrivingPlanning(context: Context) {
 

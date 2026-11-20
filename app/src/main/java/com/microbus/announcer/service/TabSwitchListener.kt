@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.service
 
 import com.microbus.announcer.model.TabPage
 

@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.activity
 
 import android.content.Context
 import android.content.res.Configuration
@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
+import com.microbus.announcer.util.Utils
 
 open class BaseActivity : AppCompatActivity() {
 

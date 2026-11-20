@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,12 +20,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.preference.PreferenceManager
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
 import com.microbus.announcer.databinding.ViewEsHeaderBinding
 import com.microbus.announcer.model.StationStatus
 import com.microbus.announcer.ui.view.ESView
+import com.microbus.announcer.util.Utils
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -82,10 +81,6 @@ fun EsHeaderCompose(
     val (isLeftShowFinish, setIsLeftShowFinish) = remember { mutableStateOf(false) }
     val (isMiddleShowFinish, setIsMiddleShowFinish) = remember { mutableStateOf(false) }
     val (isRightShowFinish, setIsRightShowFinish) = remember { mutableStateOf(false) }
-
-    val currentIsLeftShowFinish by rememberUpdatedState(isLeftShowFinish)
-    val currentIsMiddleShowFinish by rememberUpdatedState(isMiddleShowFinish)
-    val currentIsRightShowFinish by rememberUpdatedState(isRightShowFinish)
 
     var esHeaderBinding by remember { mutableStateOf<ViewEsHeaderBinding?>(null) }
 
@@ -435,8 +430,7 @@ fun EsHeaderCompose(
     LaunchedEffect(isLeftShowFinish, isRightShowFinish, isRunning) {
         if (!isRunning) return@LaunchedEffect
         val isLeftFinish = isLeftShowFinish || !utils.getIsOpenLeftEs()
-        val isRightFinish = isRightShowFinish
-        if (isLeftFinish && isRightFinish) {
+        if (isLeftFinish && isRightShowFinish) {
             esPlayNext()
             refreshEs()
         }

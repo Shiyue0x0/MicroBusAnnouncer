@@ -3,7 +3,6 @@ package com.microbus.announcer.ui
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.animation.core.LinearEasing
@@ -51,8 +50,8 @@ import androidx.fragment.compose.content
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import com.microbus.announcer.R
-import com.microbus.announcer.ScrollEventBus
-import com.microbus.announcer.Utils
+import com.microbus.announcer.service.ScrollEventBus
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
 import com.microbus.announcer.database.LineDatabaseHelper
@@ -417,7 +416,7 @@ class StationFragment : Fragment() {
                                         val durationMillis =
                                             (scrollRange / speedPxPerMs).roundToInt()
                                         while (isActive) {
-                                            Log.d("scrollStationName", station.cnName)
+//                                            Log.d("scrollStationName", station.cnName)
                                             scrollState.scrollTo(0)
                                             delay(1000.milliseconds)
                                             scrollState.animateScrollTo(

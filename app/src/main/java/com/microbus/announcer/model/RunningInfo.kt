@@ -1,4 +1,4 @@
-package com.microbus.announcer.bean
+package com.microbus.announcer.model
 
 import java.time.LocalTime
 

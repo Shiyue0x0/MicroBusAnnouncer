@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.util
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -45,7 +45,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import com.microbus.announcer.bean.EsItem
+import com.microbus.announcer.model.EsItem
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
 import com.microbus.announcer.database.LineDatabaseHelper
@@ -65,16 +65,22 @@ import kotlin.math.sqrt
 import com.microbus.announcer.activity.WebviewActivity
 import android.os.Handler
 import android.os.Looper
+import androidx.appcompat.app.AlertDialog
 import com.amap.api.maps.AMap
 import com.amap.api.maps.AMap.MAP_TYPE_NIGHT
 import com.amap.api.maps.AMap.MAP_TYPE_NORMAL
 import com.amap.api.services.busline.BusLineItem
 import com.amap.api.services.busline.BusLineResult
-import com.microbus.announcer.database.CloudStationCache
+import com.microbus.announcer.service.PermissionManager
+import com.microbus.announcer.R
+import com.microbus.announcer.service.TranslationService
+import com.microbus.announcer.service.CloudStationCache
+import com.microbus.announcer.model.StationStatus
 import com.microbus.announcer.service.LinePathAndStationPointService
 import com.microbus.announcer.ui.font.GalanoGrotesqueBold
 import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
+import kotlin.text.iterator
 
 class Utils(private val context: Context) {
 
@@ -620,7 +626,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             }
         }
 
-        Log.d("L337", "$list")
+//        Log.d("L337", "$list")
 
         list = list.map { numberWithPath ->
             val path = numberWithPath.substringBeforeLast("/")
@@ -629,7 +635,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             if (chineseNumber != null) "$path/$chineseNumber" else "$path/$number"
         }.toCollection(ArrayList())
 
-        Log.d("L337", "$list")
+//        Log.d("L337", "$list")
 
         return list
     }
@@ -671,7 +677,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                 binding.editTextLatitude.setText(latLng.latitude.toString())
             }
 
-            alertDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).text = ""
+            alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL).text = ""
 
         } else if (type == "update") {
 
@@ -683,8 +689,8 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
 
             alertDialog.show()
 
-            alertDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).text = "删除"
-            alertDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+            alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL).text = "删除"
+            alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
                 .setOnClickListener {
                     stationDatabaseHelper.delById(oldStation.id ?: -1)
                     alertDialog.dismiss()
@@ -722,7 +728,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             locationClient.startLocation()
         }
 
-        alertDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+        alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)
             .setOnClickListener {
                 val cnName = binding.editTextCnName.text.toString()
                 val enName = binding.editTextEnName.text.toString()
@@ -903,7 +909,18 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         }
 
         val line =
-            Line(lineId, name, upLineStation, downLineStation, "", "", true, lineType, isRingRoute)
+            Line(
+                lineId,
+                name,
+                upLineStation,
+                downLineStation,
+                "",
+                "",
+                "",
+                true,
+                lineType,
+                isRingRoute
+            )
 
         if (type == "new") {
             lineDatabaseHelper.insert(line)
@@ -1186,7 +1203,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
 
     fun showRequestLocationPermissionDialog(permissionManager: PermissionManager) {
 
-        Log.d("showRequestLocationPermissionDialog", Log.getStackTraceString(Throwable()))
+//        Log.d("showRequestLocationPermissionDialog", Log.getStackTraceString(Throwable()))
 
         try {
             MaterialAlertDialogBuilder(context, R.style.CustomAlertDialogStyle)
@@ -1845,6 +1862,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
     ): Line {
         var upCloudLineStationStr = ""
         var downCloudLineStationStr = ""
+        val lineCloudIdList = ArrayList<String>()
 
         for (x in beginIndex..endIndex) {
             Log.d(
@@ -1852,7 +1870,9 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                 res.busLines[x].toString()
             )
             for (i in res.busLines[x].busStations.indices) {
-                val busStation = res.busLines[x].busStations[i]
+                val busLine = res.busLines[x]
+                lineCloudIdList.add(busLine.busLineId)
+                val busStation = busLine.busStations[i]
                 Log.d("onlineLine", buildString {
                     append(busStation.busStationId)
                     append("\t")
@@ -1896,6 +1916,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             "",
             upCloudLineStationStr,
             downCloudLineStationStr,
+            lineCloudIdList.joinToString(" "),
             false
         )
 
@@ -1931,6 +1952,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
 
     fun putCloudStations(busLines: List<BusLineItem>) {
         busLines.forEach { line ->
+            Log.d("cloudLine", "${line.busLineId} ${line}")
             line.busStations.forEach { station ->
                 val cloudStation = Station(
                     0,
@@ -1941,8 +1963,19 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                     "B",
                     cloudId = station.busStationId
                 )
-                CloudStationCache.put(cloudStation)
+                CloudStationCache.put(cloudStation, line.busLineId)
+                Log.d("cloudStationAll", "")
+                CloudStationCache.getAll().forEach { Log.d("cloudStationAll", it.toString()) }
             }
+        }
+    }
+
+    fun getStationStatus(status: Int): String {
+        return when (status) {
+            StationStatus.ON_NEXT -> "下一站"
+            StationStatus.ON_WILL_ARRIVE -> "即将到站"
+            StationStatus.ON_ARRIVE -> "到站"
+            else -> ""
         }
     }
 

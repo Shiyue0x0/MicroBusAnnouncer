@@ -30,8 +30,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.microbus.announcer.R
-import com.microbus.announcer.ScrollEventBus
-import com.microbus.announcer.Utils
+import com.microbus.announcer.service.ScrollEventBus
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.activity.LineEditorActivity
 import com.microbus.announcer.adapter.LineAdapter
 import com.microbus.announcer.bean.Line

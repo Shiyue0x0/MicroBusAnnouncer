@@ -1,4 +1,4 @@
-package com.microbus.announcer.bean
+package com.microbus.announcer.model
 
 enum class AudioSourceType {
     /** 空白间隔（例如100ms） */

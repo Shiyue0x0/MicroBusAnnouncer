@@ -20,7 +20,7 @@ import com.amap.api.maps.model.Circle
 import com.amap.api.maps.model.CircleOptions
 import com.amap.api.maps.CameraUpdateFactory
 import com.amap.api.maps.model.LatLngBounds
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 
 class LinePathAndStationPointService(context: Context) {
 
@@ -434,7 +434,7 @@ class LinePathAndStationPointService(context: Context) {
             return
         }
 
-        Log.d("updView", "StationIndex: $oldStationIndex -> $newStationIndex")
+//        Log.d("updView", "StationIndex: $oldStationIndex -> $newStationIndex")
 
 
         var startIndex = oldStationIndex
@@ -453,7 +453,7 @@ class LinePathAndStationPointService(context: Context) {
 
         // 更新范围
         val updRange = startIndex..endIndex
-        Log.d("updView", "updRange: $updRange")
+//        Log.d("updView", "updRange: $updRange")
         for (i in updRange) {
             updLinePath(i)
             updStationPoint(i)

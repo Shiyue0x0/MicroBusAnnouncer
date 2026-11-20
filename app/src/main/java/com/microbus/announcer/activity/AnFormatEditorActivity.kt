@@ -47,15 +47,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
-import com.microbus.announcer.BaseActivity
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.announce.AnnouncementPlayer
 import com.microbus.announcer.announce.AnnouncementProvider
 import com.microbus.announcer.database.LineDatabaseHelper

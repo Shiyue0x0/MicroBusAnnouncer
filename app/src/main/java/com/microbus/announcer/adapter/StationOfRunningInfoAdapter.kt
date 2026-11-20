@@ -1,12 +1,10 @@
 package com.microbus.announcer.adapter
 
 import android.content.Context
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import com.microbus.announcer.bean.RunningInfo
+import com.microbus.announcer.model.RunningInfo
 import com.microbus.announcer.databinding.ItemStationOfRunningInfoBinding
 import java.time.format.DateTimeFormatter
 

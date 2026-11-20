@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.service
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow

@@ -11,6 +11,7 @@ data class Line(
 
     var upCloudLineStation: String = "",    //自 dbVersion 3 起
     var downCloudLineStation: String = "",  //自 dbVersion 3 起
+    var cloudId: String = "",  //双向路线用空格分开（upCloudId downCloudId），自 dbVersion 4 起
 
     @Deprecated("use isRingRoute instead")
     var isUpAndDownInvert: Boolean = true,

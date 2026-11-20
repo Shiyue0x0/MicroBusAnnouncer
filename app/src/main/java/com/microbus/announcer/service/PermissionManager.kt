@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.service
 
 import android.Manifest
 import android.app.Activity
@@ -6,11 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.util.Log
-import androidx.fragment.app.Fragment
 import pub.devrel.easypermissions.EasyPermissions
 import androidx.core.net.toUri
-import pub.devrel.easypermissions.AfterPermissionGranted
 
 
 class PermissionManager(private val context: Context, private val activity: Activity) {

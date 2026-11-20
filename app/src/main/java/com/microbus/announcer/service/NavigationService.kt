@@ -6,7 +6,7 @@ import android.util.Log
 import com.amap.api.location.AMapLocation
 import com.amap.api.maps.model.LatLng
 import com.amap.api.maps.utils.SpatialRelationUtil
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.announce.AnnouncementContext
 import com.microbus.announcer.announce.AnnouncementPlayer
 import com.microbus.announcer.announce.AnnouncementProvider

@@ -3,9 +3,7 @@ package com.microbus.announcer.activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
-import com.microbus.announcer.BaseActivity
 import com.microbus.announcer.R
 
 class FragmentContainerActivity : BaseActivity() {

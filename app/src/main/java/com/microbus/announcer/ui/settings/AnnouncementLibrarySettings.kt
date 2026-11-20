@@ -50,7 +50,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.announce.AnnouncementProvider
 import com.microbus.announcer.announce.AnnouncementProvider.NetworkMediaLoadingType
 import com.microbus.announcer.databinding.DialogInputBinding

@@ -69,7 +69,7 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="36">
         <activity
-            android:name=".MainActivity"
+            android:name=".activity.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:exported="true"
             android:hardwareAccelerated="true"

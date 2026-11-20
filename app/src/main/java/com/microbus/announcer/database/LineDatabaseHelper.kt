@@ -12,7 +12,7 @@ class LineDatabaseHelper private constructor(
     context: Context?,
     dbName: String = context?.getExternalFilesDir("")?.path + "/database/line.db"
 ) :
-    DatabaseHelper(context, dbName, 3) {
+    DatabaseHelper(context, dbName, 4) {
 
     private val tableName = "line"
 
@@ -40,7 +40,8 @@ class LineDatabaseHelper private constructor(
                 "downCloudLineStation VARCHAR DEFAULT ''," +
                 "type VARCHAR DEFAULT 'B'," +
                 "isRingRoute BOOLEAN DEFAULT 0," +
-                "isUpAndDownInvert BOOLEAN DEFAULT 0);"
+                "isUpAndDownInvert BOOLEAN DEFAULT 0," +
+                "cloudId VARCHAR DEFAULT '');"
         db!!.execSQL(sql)
 
         Log.d(tag, "已创建表 $tableName")
@@ -74,6 +75,20 @@ class LineDatabaseHelper private constructor(
             }
         }
 
+        // 自 Version 4 起，新增cloudId
+
+        if (oldVersion < 4) {
+            try {
+                val alterSql = "ALTER TABLE $tableName ADD COLUMN cloudId VARCHAR DEFAULT '';"
+                db?.execSQL(alterSql)
+                Log.d(tag, "数据库升级：已添加列 cloudId")
+            } catch (e: SQLException) {
+                // 列已存在时忽略异常（保证向下兼容）
+                Log.d(tag, "列 cloudId 已存在，跳过添加")
+            }
+        }
+
+
     }
 
     fun insert(line: Line): Long {
@@ -86,6 +101,7 @@ class LineDatabaseHelper private constructor(
         values.put("isUpAndDownInvert", true)
         values.put("type", line.type)
         values.put("isRingRoute", line.isRingRoute)
+        values.put("cloudId", line.cloudId)
 
         val result = readableDatabase.insert(tableName, null, values)
         if (result > 0)
@@ -175,6 +191,7 @@ class LineDatabaseHelper private constructor(
             put("downCloudLineStation", line.downCloudLineStation)
             put("type", line.type)
             put("isRingRoute", if (line.isRingRoute) 1 else 0)
+            put("cloudId", line.cloudId)
         }
         db.update(tableName, values, "id=?", arrayOf(id.toString()))
     }
@@ -228,6 +245,7 @@ class LineDatabaseHelper private constructor(
         val idxRing = cursor.getColumnIndex("isRingRoute")     // V2新增列，可能不存在
         val idxUpCloudLineStation = cursor.getColumnIndex("upCloudLineStation") // V3新增列，可能不存在
         val idxDownCloudLineStation = cursor.getColumnIndex("downCloudLineStation") // V3新增列，可能不存在
+        val idxCloudId = cursor.getColumnIndex("cloudId") // V4新增列，可能不存在
 
         val list = ArrayList<Line>(cursor.count.coerceAtLeast(0))
 
@@ -248,6 +266,9 @@ class LineDatabaseHelper private constructor(
                     } else "",
                     downCloudLineStation = if (idxDownCloudLineStation >= 0 && !c.isNull(idxDownCloudLineStation)) {
                         c.getString(idxDownCloudLineStation).orEmpty()
+                    } else "",
+                    cloudId = if (idxCloudId >= 0 && !c.isNull(idxCloudId)) {
+                        c.getString(idxCloudId).orEmpty()
                     } else ""
                 )
             }

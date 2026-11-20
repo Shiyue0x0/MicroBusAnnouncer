@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.service
 
 import android.content.Context
 import android.hardware.Sensor

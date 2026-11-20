@@ -3,7 +3,6 @@ package com.microbus.announcer.activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -52,12 +51,11 @@ import androidx.preference.PreferenceManager
 import com.amap.api.services.busline.BusLineQuery
 import com.amap.api.services.busline.BusLineResult
 import com.amap.api.services.busline.BusLineSearch
-import com.microbus.announcer.BaseActivity
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.bean.Line
 import com.microbus.announcer.bean.Station
-import com.microbus.announcer.database.CloudStationCache
+import com.microbus.announcer.service.CloudStationCache
 import com.microbus.announcer.database.LineDatabaseHelper
 import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.ui.compose.AnSmallTopAppBar
@@ -741,8 +739,8 @@ class LineSwitcherActivity : BaseActivity() {
 
     fun getCloudLineFromRes(res: BusLineResult): List<Line> {
         utils.putCloudStations(res.busLines)
-        Log.d("L708", "putCloudStations ${CloudStationCache.size()}")
-        Log.d("L708", "putCloudStations ${CloudStationCache.getAll()}")
+//        Log.d("L708", "putCloudStations ${CloudStationCache.size()}")
+//        Log.d("L708", "putCloudStations ${CloudStationCache.getAll()}")
         if (res.busLines.isEmpty()) {
             return emptyList()
         }
@@ -802,34 +800,40 @@ class LineSwitcherActivity : BaseActivity() {
         val originLineName = line.name
 //        Log.d("L794", "${line.name}")
 
-        // 获取云端站点
-        val lineCloudStationIdList =
-            (line.upCloudLineStation.trim() + " " + line.downCloudLineStation.trim())
-                .trim()
-                .split(" ")
-
-//        println("L520 $lineStationIdList")
-
         val cloudStationList = ArrayList<Station>()
 
-        lineCloudStationIdList.forEach { cloudStationId ->
-
-//            val station = totalCloudStationList.find { station -> station.cloudId == cloudStationId }
-            val station = CloudStationCache.get(cloudStationId)
-
-            if (station == null) {
-                utils.showMsg("在线路线加载异常")
-                return
-            }
-
+        fun processStation(cloudStationId: String, cloudId: String): Station? {
+            val station = CloudStationCache.get(cloudStationId, cloudId) ?: return null
             station.enName = station.cnName
             val localStation = stationDatabaseHelper.queryByCnName(station.enName)
             if (localStation.isNotEmpty()) {
                 station.enName = localStation.first().enName
             }
+            return station
+        }
 
+        // 获取云端站点
+        val upCloudStationIdList =
+            line.upCloudLineStation.trim().split(" ").filter { it.isNotBlank() }
+        val downCloudStationIdList =
+            line.downCloudLineStation.trim().split(" ").filter { it.isNotBlank() }
+
+        val lineCloudIds = line.cloudId.split(" ")
+
+        upCloudStationIdList.forEach { id ->
+            val station = processStation(id, lineCloudIds.first()) ?: run {
+                utils.showMsg("在线路线加载异常")
+                return
+            }
             cloudStationList.add(station)
+        }
 
+        downCloudStationIdList.forEach { id ->
+            val station = processStation(id, lineCloudIds.last()) ?: run {
+                utils.showMsg("在线路线加载异常")
+                return
+            }
+            cloudStationList.add(station)
         }
 
 

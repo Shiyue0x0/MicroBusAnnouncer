@@ -1,4 +1,4 @@
-package com.microbus.announcer
+package com.microbus.announcer.service
 
 import android.content.Context
 import android.text.Html
@@ -19,7 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.content.edit
-import com.microbus.announcer.service.HTTPRequest
+import com.microbus.announcer.util.Utils
+import okhttp3.Request
+import okio.IOException
 import kotlin.io.use
 import kotlin.text.replace
 
@@ -269,7 +271,7 @@ class TranslationService private constructor(context: Context) {
         val url = parseRequest.url.replace("{{text}}", sourceText)
         val body = parseRequest.body?.replace("{{text}}", sourceText)
 
-        val builder = okhttp3.Request.Builder().url(url)
+        val builder = Request.Builder().url(url)
         parseRequest.headers.forEach { (k, v) -> builder.addHeader(k, v) }
 
         when (parseRequest.method.uppercase()) {
@@ -298,7 +300,7 @@ class TranslationService private constructor(context: Context) {
                 val respBody = resp.body.string()
                 parseTranslationResult(respBody)
             }
-        } catch (e: okio.IOException) {
+        } catch (e: IOException) {
             Log.e(tag, "网络请求失败", e)
             ""
         }

@@ -20,10 +20,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import com.microbus.announcer.Utils
-import com.microbus.announcer.bean.AnMediaItem
-import com.microbus.announcer.bean.AudioSourceType
-import com.microbus.announcer.bean.MediaItemStatus
+import com.microbus.announcer.util.Utils
+import com.microbus.announcer.model.AnMediaItem
+import com.microbus.announcer.model.AudioSourceType
+import com.microbus.announcer.model.MediaItemStatus
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

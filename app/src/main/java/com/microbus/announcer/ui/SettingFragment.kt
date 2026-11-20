@@ -20,7 +20,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.microbus.announcer.R
-import com.microbus.announcer.Utils
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.activity.FragmentContainerActivity
 import com.microbus.announcer.ui.settings.AboutSettings
 import com.microbus.announcer.ui.settings.AnFormatSettings

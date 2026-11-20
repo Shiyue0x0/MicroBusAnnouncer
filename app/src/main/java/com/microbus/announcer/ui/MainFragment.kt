@@ -86,7 +86,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -119,14 +118,11 @@ import com.amap.api.maps.AMapOptions
 import com.amap.api.maps.CameraUpdateFactory
 import com.amap.api.maps.LocationSource
 import com.amap.api.maps.TextureMapView
-import com.amap.api.maps.UiSettings
 import com.amap.api.maps.model.BitmapDescriptorFactory
 import com.amap.api.maps.model.CameraPosition
 import com.amap.api.maps.model.LatLng
 import com.amap.api.maps.model.Marker
 import com.amap.api.maps.model.MarkerOptions
-import com.amap.api.maps.model.MultiPointOverlay
-import com.amap.api.maps.model.MultiPointOverlayOptions
 import com.amap.api.maps.model.MyLocationStyle
 import com.amap.api.services.busline.BusLineQuery
 import com.amap.api.services.busline.BusLineSearch
@@ -145,22 +141,22 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.microbus.announcer.PermissionManager
+import com.microbus.announcer.service.PermissionManager
 import com.microbus.announcer.R
-import com.microbus.announcer.SensorHelper
-import com.microbus.announcer.TabSwitchListener
-import com.microbus.announcer.Utils
+import com.microbus.announcer.service.SensorHelper
+import com.microbus.announcer.service.TabSwitchListener
+import com.microbus.announcer.util.Utils
 import com.microbus.announcer.activity.LineSwitcherActivity
 import com.microbus.announcer.adapter.StationOfLineAdapter
 import com.microbus.announcer.adapter.StationOfRunningInfoAdapter
 import com.microbus.announcer.announce.AnnouncementContext
 import com.microbus.announcer.announce.AnnouncementPlayer
 import com.microbus.announcer.announce.AnnouncementProvider
-import com.microbus.announcer.bean.AnMediaItem
+import com.microbus.announcer.model.AnMediaItem
 import com.microbus.announcer.bean.Line
-import com.microbus.announcer.bean.RunningInfo
+import com.microbus.announcer.model.RunningInfo
 import com.microbus.announcer.bean.Station
-import com.microbus.announcer.database.CloudStationCache
+import com.microbus.announcer.service.CloudStationCache
 import com.microbus.announcer.database.LineDatabaseHelper
 import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.databinding.DialogRunningInfoBinding
@@ -220,10 +216,6 @@ class MainFragment : Fragment() {
     private lateinit var aMapView: TextureMapView
     private lateinit var aMap: AMap
 
-    /**0 灰色：已通过；1 蓝色：当前站点；2 绿色：前方站点*/
-    private val multiPointOverlayList = ArrayList<MultiPointOverlay>()
-
-    private lateinit var aMapUiSettings: UiSettings
     private val aMapZoomPoint = 14F
 
 
@@ -306,11 +298,6 @@ class MainFragment : Fragment() {
 
     lateinit var sensorHelper: SensorHelper
 
-//    private var cloudStationList = ArrayList<Station>()
-
-    val lastStationHandler = Handler(mainLooper)
-    val nextStationHandler = Handler(mainLooper)
-
     private lateinit var announcementLangList: ArrayList<String>
 
     private lateinit var permissionManager: PermissionManager
@@ -325,7 +312,6 @@ class MainFragment : Fragment() {
 
     val locationInfoList = ArrayList<String>()
 
-
     val simRunningHandler = Handler(mainLooper)
 
     var lastTouchMapTime = 0L
@@ -338,131 +324,14 @@ class MainFragment : Fragment() {
 
     private var esIsAnimating = mutableStateOf(false)
 
-    private var startLineSwitcherForResult: ActivityResultLauncher<Intent>
+    private lateinit var startLineSwitcherForResult: ActivityResultLauncher<Intent>
 
     // 横屏状态下floatingView的宽度（dp）
     private val floatingViewWidthDpWhenLand = 400
 
     val lineName = mutableStateOf("")
 
-    private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener
-
     private lateinit var bottomSheetBehavior: BottomSheetBehavior<*>
-
-
-    init {
-        startLineSwitcherForResult =
-            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                if (result.resultCode == Activity.RESULT_OK) {
-
-                    val data: Intent = result.data ?: return@registerForActivityResult
-
-                    val action = data.getIntExtra("action", -1)
-                    when (action) {
-
-                        utils.LOAD_LOCAL_LINE -> {
-                            val lineId = data.getIntExtra("lineId", -1)
-                            if (lineId == -1) {
-                                return@registerForActivityResult
-                            }
-                            setLine(lineDatabaseHelper.queryById(lineId).first())
-
-                            val sharedPreferences =
-                                requireContext().getSharedPreferences(
-                                    "lastRunningInfo",
-                                    MODE_PRIVATE
-                                )
-                            sharedPreferences.edit {
-                                remove("onlineLineUpId")
-                                remove("onlineLineDownId")
-                            }
-
-                            utils.haptic(binding.root)
-                        }
-
-                        utils.LOAD_LINE_ALL -> {
-                            loadLineAll(true)
-
-                            val sharedPreferences =
-                                requireContext().getSharedPreferences(
-                                    "lastRunningInfo",
-                                    MODE_PRIVATE
-                                )
-                            sharedPreferences.edit {
-                                remove("onlineLineUpId")
-                                remove("onlineLineDownId")
-                            }
-                        }
-
-                        utils.LOAD_CLOUD_LINE -> {
-                            // todo
-                            @Suppress("DEPRECATION") val line =
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    data.getSerializableExtra("line", Line::class.java)
-                                } else {
-                                    data.getSerializableExtra("line") as? Line
-                                }
-
-                            if (line == null) {
-                                return@registerForActivityResult
-                            }
-
-//                            @Suppress("UNCHECKED_CAST", "DEPRECATION")
-//                            val cloudStationList =
-//                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-//                                    data.getSerializableExtra(
-//                                        "cloudStationList",
-//                                        ArrayList::class.java
-//                                    ) as? ArrayList<Station>
-//                                } else {
-//                                    data.getSerializableExtra("line") as? ArrayList<Station>
-//                                }
-//
-//                            if (cloudStationList == null) {
-//                                return@registerForActivityResult
-//                            }
-
-//                            this.cloudStationList = cloudStationList
-                            line.name = getOnlineLineName(line.name)
-                            setLine(line)
-                            utils.haptic(binding.root)
-
-                        }
-
-                        utils.SET_TEMPORARY_LINE_NAME -> {
-                            val lineName =
-                                data.getStringExtra("lineName") ?: return@registerForActivityResult
-                            currentLine = currentLine.copy(name = lineName)
-                            binding.lineName = lineName
-                            // TODO
-//                        binding.headerMiddleNew.showText(currentLine.name)
-//                        binding.headerMiddleNew.requestLayout()
-                        }
-
-
-                    }
-
-
-                } else {
-                    // 用户取消或其他情况
-                }
-            }
-
-        prefListener =
-            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                Log.d(tag, "onSharedPreferenceChanged: $key")
-                when (key) {
-                    "isNavMode" -> {
-//                        if (utils.getIsNavMode()) {
-//                            binding.navCard.visibility = VISIBLE
-//                        } else {
-//                            binding.navCard.visibility = GONE
-//                        }
-                    }
-
-                }
-            }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -489,7 +358,8 @@ class MainFragment : Fragment() {
         val currentLineStationState by currentLineStationState.collectAsState()
 
         MiuixTheme(
-            controller = controller
+            controller = controller,
+            textStyles = utils.buildGalanoTextStyles()
         ) {
             val backdrop = rememberLayerBackdrop()
 
@@ -781,6 +651,8 @@ class MainFragment : Fragment() {
 
         binding.lineName = getString(R.string.main_line_0)
 
+        initStartLineSwitcherForResult()
+
         // 横屏/竖屏适配
         updFloatingViewWidthAndMarginBottom()
 
@@ -867,7 +739,6 @@ class MainFragment : Fragment() {
 
         aMapView.onResume()
 
-        prefs.registerOnSharedPreferenceChangeListener(prefListener)
 
         if (utils.getIsNavMode()) {
             binding.navCard.visibility = VISIBLE
@@ -897,7 +768,7 @@ class MainFragment : Fragment() {
         // 创建新的延迟任务
         mapPauseRunnable = Runnable {
             if (isAdded && !isDetached) {
-                Log.d(tag, "L549")
+//                Log.d(tag, "L549")
                 binding.mapBtnGroup.uncheck(binding.mapBtn.id)
             }
         }
@@ -924,8 +795,6 @@ class MainFragment : Fragment() {
 
         esIsAnimating.value = false
 
-        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
-
         super.onPause()
 
     }
@@ -950,8 +819,6 @@ class MainFragment : Fragment() {
 
     override fun onDestroy() {
         super.onDestroy()
-        lastStationHandler.removeCallbacksAndMessages(null)
-        nextStationHandler.removeCallbacksAndMessages(null)
         aMapView.onDestroy()
     }
 
@@ -982,11 +849,7 @@ class MainFragment : Fragment() {
         }
 
         //加载路线名称
-//        binding.headerMiddle.text = currentLine.name
-//        binding.headerMiddleNew.showText(currentLine.name)
         binding.lineName = currentLine.name
-//        binding.headerMiddleNew.showText(binding.lineName!!)
-
 
         // 获取路线本地站点下标（String形式）序列
         val currentLineStationIndexStrList = when (currentLineDirection) {
@@ -1002,19 +865,6 @@ class MainFragment : Fragment() {
             LineDirection.ON_DOWN -> currentLine.downCloudLineStation.split(' ')
             else -> List(0) { "" }
         }.filter { it.isNotBlank() }
-
-//        Log.d("currentLineStationIndexStrList", currentLineStationIndexStrList.toString())
-//        Log.d("currentLineCloudStationIndexStrList", currentLineCloudStationIndexStrList.toString())
-//
-//        Log.d(
-//            "currentLineStationIndexStrList.isNotEmpty()",
-//            currentLineStationIndexStrList.isNotEmpty().toString()
-//        )
-//
-//        Log.d(
-//            "currentLineStationIndexStrList.size()",
-//            currentLineStationIndexStrList.size.toString()
-//        )
 
         currentLineStationList.clear()
 
@@ -1033,12 +883,19 @@ class MainFragment : Fragment() {
         }
         // 云端路线
         else {
+            Log.d("line.cloudId", line.toString())
+            val lineCloudIds = line.cloudId.split(" ")
+            val lineCloudId = when (currentLineDirection) {
+                LineDirection.ON_UP -> lineCloudIds.first()
+                LineDirection.ON_DOWN -> lineCloudIds.last()
+                else -> ""
+            }
             for (strIndex in currentLineCloudStationIndexStrList.toMutableList()) {
 //                Log.d("cloudStrIndex", strIndex)
                 if (strIndex != "") {
 //                    val cloudStation =
 //                        cloudStationList.find { station -> station.id == strIndex.toInt() }
-                    val cloudStation = CloudStationCache.get(strIndex)
+                    val cloudStation = CloudStationCache.get(strIndex, lineCloudId)
                     if (cloudStation != null) {
                         currentLineStationList.add(cloudStation.copy())
 //                        Log.d("cloudStation", cloudStation.toString())
@@ -1098,17 +955,14 @@ class MainFragment : Fragment() {
 //        viewList.add(binding.startingStation)
 //        viewList.add(binding.terminal)
 
-        if (!enableLowPowerMode && utils.getIsNavMode()) {
+//        if (!enableLowPowerMode && utils.getIsNavMode()) {
 //            viewList.add(binding.navCard)
-        }
+//        }
         //显示|隐藏路线站点框和全站点路线按钮（渐出动画）
 //        if (currentLine.name != resources.getString(R.string.line_all) && currentLine.name != resources.getString(
 //                R.string.main_line_0
 //            )
-        if (currentLine.name != resources.getString(
-                R.string.main_line_0
-            )
-        ) {
+        if (currentLine.name != resources.getString(R.string.main_line_0)) {
             if (!enableLowPowerMode) {
 
 //            Log.d(tag, "出现")
@@ -1193,17 +1047,17 @@ class MainFragment : Fragment() {
                     waypoints = waypoints
                 )
 
-                steps.forEachIndexed { index, step ->
-                    val stationCnName = currentLineStationList
-                        .getOrNull(step.waypoint_index)
-                        ?.cnName
-
+//                steps.forEachIndexed { index, step ->
+//                    val stationCnName = currentLineStationList
+//                        .getOrNull(step.waypoint_index)
+//                        ?.cnName
+//
 //                    Log.d(
 //                        "L1258",
 //                        "i=${index + 1}, for_station=${step.waypoint_index + 1}, station=${stationCnName}, step=${step}" +
 //                                "distance=${step.step_distance}, polylinePoints=${step.polyline.size}"
 //                    )
-                }
+//                }
 
                 // 全站路线
                 if (currentLine.name != resources.getString(R.string.line_all)) {
@@ -1868,15 +1722,9 @@ class MainFragment : Fragment() {
 
     @OptIn(UnstableApi::class)
     private fun initAnnouncement() {
-
-        // anResolver
         anResolver = AnnouncementProvider.getInstance(requireContext())
-
-        // anPlayer
         anPlayer = AnnouncementPlayer.getInstance(requireContext())
-
     }
-
 
     private lateinit var navigationService: NavigationService
     private fun initNavigation() {
@@ -2026,27 +1874,11 @@ class MainFragment : Fragment() {
 
         val myLocationStyle = MyLocationStyle()
         myLocationStyle.myLocationType(MyLocationStyle.LOCATION_TYPE_LOCATION_ROTATE)
-//        myLocationStyle.myLocationIcon(BitmapDescriptorFactory.fromResource(R.mipmap.location_marker))
-//        myLocationStyle.anchor(0.5F, 0.57F)
-//        myLocationStyle.showMyLocation(true)
-//        myLocationStyle.interval(1000);
         aMap.myLocationStyle = myLocationStyle
 
         binding.mapContainer.setScrollView(binding.root)
 
         mapToCenter(false)
-
-        val markerMipmapIds = ArrayList<Int>()
-        markerMipmapIds.add(R.mipmap.marker_gray)
-        markerMipmapIds.add(R.mipmap.marker_blue)
-        markerMipmapIds.add(R.mipmap.marker_green)
-
-        markerMipmapIds.forEach {
-            val overlayOptions =
-                MultiPointOverlayOptions()
-                    .icon(BitmapDescriptorFactory.fromResource(it))
-            multiPointOverlayList.add(aMap.addMultiPointOverlay(overlayOptions)!!)
-        }
 
 
         locationMarker = aMap.addMarker(
@@ -2074,16 +1906,13 @@ class MainFragment : Fragment() {
         //切换地图位置至初始位置
         mapToCenter(false)
 
-        //设置缩放按钮位于右侧中部
         val uiSettings = aMap.uiSettings
-        uiSettings?.zoomPosition = AMapOptions.ZOOM_POSITION_RIGHT_CENTER
+//        uiSettings?.zoomPosition = AMapOptions.ZOOM_POSITION_RIGHT_CENTER
         uiSettings?.isScaleControlsEnabled = true
 //        aMap.isMyLocationEnabled = true
         uiSettings?.isZoomControlsEnabled = false
-
         //高德logo设置在地图下方
-        aMapUiSettings = aMap.uiSettings!!
-        aMapUiSettings.logoPosition = AMapOptions.LOGO_POSITION_BOTTOM_CENTER
+        uiSettings!!.logoPosition = AMapOptions.LOGO_POSITION_BOTTOM_CENTER
 
         // 触碰地图暂停报站
         binding.map.setOnTouchListener { v, event ->
@@ -2383,12 +2212,12 @@ class MainFragment : Fragment() {
         val onlineLineDownId = sharedPreferences.getString("onlineLineDownId", "") ?: ""
         if (onlineLineUpId != "" && onlineLineDownId != "") {
             var hasLoad = false
-            val onlineLine = Line()
-            onlineLine.id = -1
+            var onlineLine = Line()
 //            onlineLine.isUpAndDownInvert = false
 //            cloudStationList.clear()
             CoroutineScope(Dispatchers.IO).launch {
-                for (i in 0..1) {
+                // 0 上行 1 下行（如果有）
+                fun searchLine(i: Int) {
                     // 在线搜索路线
                     val lineQuery = BusLineQuery(
                         if (i == 0) onlineLineUpId else onlineLineDownId,
@@ -2397,48 +2226,49 @@ class MainFragment : Fragment() {
                     )
                     lineQuery.pageNumber = 0
                     lineQuery.extensions = "all"
+
                     val busLineSearch = BusLineSearch(requireContext(), lineQuery)
                     busLineSearch.setOnBusLineSearchListener { res, _ ->
+
+                        if (res.busLines.isEmpty()) {
+                            requireActivity().runOnUiThread {
+                                utils.showMsg("在线路线不存在")
+                            }
+                            return@setOnBusLineSearchListener
+                        }
+
+                        Log.d("OnBusLineSearch i", i.toString())
                         utils.putCloudStations(res.busLines)
 
-                        if (res.busLines.isNotEmpty()) {
-                            // 上行
-                            if (i == 0) {
-                                val line = utils.getOnlineLine(res, 0, 0, 0)
-                                onlineLine.upCloudLineStation = line.upCloudLineStation
-                                onlineLine.name = line.name
-                            }
-                            // 下行（如果有）
-                            else {
-                                // 下行
-                                if (onlineLineUpId != onlineLineDownId) {
-                                    onlineLine.downCloudLineStation =
-                                        utils.getOnlineLine(
-                                            res,
-                                            0,
-                                            0,
-                                            i * -1
-                                        ).upCloudLineStation
-                                }
-                                // 单向路线
-                                else {
-                                    onlineLine.downCloudLineStation = onlineLine.upCloudLineStation
-                                }
+                        val curOnlineLine = utils.getOnlineLine(res, 0, 0, 0)
 
-                            }
+                        if (i == 0) {
+                            onlineLine = curOnlineLine
+                            onlineLine.name = getOnlineLineName(onlineLine.name)
+                        }
 
+                        if (i == 1) {
+                            // 读取[downCloudLineStation]
+                            onlineLine.downCloudLineStation = curOnlineLine.downCloudLineStation
+                            onlineLine.cloudId += " " + curOnlineLine.cloudId
                             requireActivity().runOnUiThread {
-                                if (!hasLoad && onlineLine.upCloudLineStation != "" && onlineLine.downCloudLineStation != "") {
-                                    onlineLine.name = getOnlineLineName(onlineLine.name)
+                                if (!hasLoad) {
                                     setLine(onlineLine, false)
                                     utils.haptic(binding.root)
                                     hasLoad = true
                                 }
                             }
                         }
+
+                        // 0 完成后再发起 1 的搜索
+                        if (i == 0) {
+                            searchLine(1)
+                        }
                     }
                     busLineSearch.searchBusLineAsyn()
                 }
+
+                searchLine(0)
             }
             return
         }
@@ -2547,32 +2377,33 @@ class MainFragment : Fragment() {
         val distance = currentDistanceToCurrentStation
 
         when {
-//            currentLine.name == "" -> {
-//                binding.currentDistanceToCurrentStationUnit.text = getString(R.string.km)
-//                binding.currentDistanceToCurrentStationValue.text = getString(R.string.main_distance_value)
-//            }
+            distance < 1000 -> {
+                // 1km 以内：以 m 为单位，显示整数
+                binding.currentDistanceToCurrentStationUnit.text = getString(R.string.m)
+                binding.currentDistanceToCurrentStationValue.text =
+                    String.format(Locale.CHINA, "%.0f", distance)
+                binding.navStationDistanceValue.text =
+                    String.format(Locale.CHINA, "%.0f", distance)
+            }
 
-            distance >= 1000 -> {
+            distance < 10000 -> {
+                // 1km - 10km：以 km 为单位，保留 1 位小数
                 val km = distance / 1000
                 binding.currentDistanceToCurrentStationUnit.text = getString(R.string.km)
-                binding.currentDistanceToCurrentStationValue.text = String.format(
-                    Locale.CHINA,
-                    when {
-                        distance >= 100000 -> "%.1f"
-                        distance >= 10000 -> "%.2f"
-                        else -> "%.3f"
-                    },
-                    km
-                )
-                binding.navStationDistanceValue.text = String.format(Locale.CHINA, "%.0f", km)
+                binding.currentDistanceToCurrentStationValue.text =
+                    String.format(Locale.CHINA, "%.1f", km)
+                binding.navStationDistanceValue.text =
+                    String.format(Locale.CHINA, "%.1f", km)
             }
 
             else -> {
-                binding.currentDistanceToCurrentStationUnit.text = getString(R.string.m)
+                // 10km 以上：以 km 为单位，显示整数
+                val km = distance / 1000
+                binding.currentDistanceToCurrentStationUnit.text = getString(R.string.km)
                 binding.currentDistanceToCurrentStationValue.text =
-                    String.format(Locale.CHINA, "%.1f", distance)
+                    String.format(Locale.CHINA, "%.0f", km)
                 binding.navStationDistanceValue.text =
-                    String.format(Locale.CHINA, "%.0f", distance)
+                    String.format(Locale.CHINA, "%.0f", km)
             }
         }
 
@@ -2588,6 +2419,7 @@ class MainFragment : Fragment() {
      */
     private fun findMatchStation() {
 
+        // 前2次不匹配
         matchCount = (matchCount + 1) % Int.MAX_VALUE
         if (matchCount < 2) return
 
@@ -2610,7 +2442,7 @@ class MainFragment : Fragment() {
             yieldAll(rangeBefore)
         }) {
 //            Log.d(tag, "find station $i")
-            //进站条件：上次定位在这个站点外，现在定位在这个站点内
+            //进站条件：上次定位在这个站点外，现在定位在这个站点内（进站临界距离）
             if (lastDistanceToStationList[i] > inStationDistance &&
                 currentDistanceToStationList[i] <= inStationDistance &&
                 utils.getAutoSwitchStationState("In")
@@ -2623,7 +2455,7 @@ class MainFragment : Fragment() {
                 }
 
                 // 判断方位角
-                if (!isStationBearingOK(lineStationList[i])) {
+                if (!isStationBearingMatch(lineStationList[i])) {
                     return
                 }
 
@@ -2654,21 +2486,21 @@ class MainFragment : Fragment() {
                 utils.longHaptic()
                 return
             }
-            //即将进站条件：现在位于即将进站范围内，且现在不位于进站进站内
-            else if (currentDistanceToStationList[i] <= willInStationDistance &&
-                currentDistanceToStationList[i] > inStationDistance &&
+            //即将进站条件：上次定位在这个站点外，现在定位在这个站点内（即将进站临界距离）
+            else if (lastDistanceToStationList[i] > willInStationDistance &&
+                currentDistanceToStationList[i] <= willInStationDistance &&
                 utils.getAutoSwitchStationState("WillIn")
             ) {
 
                 //当前站点及状态相同，直接返回
-                if (((_currentLineStationState.value == StationStatus.ON_WILL_ARRIVE || _currentLineStationState.value == StationStatus.ON_ARRIVE))
-                    && lineStationList[i].id == currentLineStation.id
-                ) {
-                    return
-                }
+//                if (((_currentLineStationState.value == StationStatus.ON_WILL_ARRIVE || _currentLineStationState.value == StationStatus.ON_ARRIVE))
+//                    && lineStationList[i].id == currentLineStation.id
+//                ) {
+//                    return
+//                }
 
                 // 判断方位角
-                if (!isStationBearingOK(lineStationList[i])) {
+                if (!isStationBearingMatch(lineStationList[i])) {
                     return
                 }
 
@@ -2695,7 +2527,7 @@ class MainFragment : Fragment() {
 
 
                 // 判断方位角
-                if (!isStationBearingOK(lineStationList[i])) {
+                if (!isStationBearingMatch(lineStationList[i])) {
                     return
                 }
 
@@ -2706,7 +2538,9 @@ class MainFragment : Fragment() {
 
 
                 // 上行终点站出站
-                if (currentLineDirection == LineDirection.ON_UP && i >= lineStationList.size - 1 && utils.getSwitchDirectionWhenOutFromTerminalWithOnUp()) {
+                if (currentLineDirection == LineDirection.ON_UP && i >= lineStationList.size - 1 &&
+                    utils.getSwitchDirectionWhenOutFromTerminalWithOnUp()
+                ) {
                     if (!currentLine.isRingRoute) {
                         reverseLineDirection()
                     }
@@ -2725,15 +2559,6 @@ class MainFragment : Fragment() {
                 return
             }
         }
-    }
-
-
-    /**
-     * 刷新路线标记和轨迹
-     */
-    private fun refreshMarkerAndTrack() {
-
-        // TODO 由[LinePathAndStationPointService]W
     }
 
     /**
@@ -3049,7 +2874,7 @@ class MainFragment : Fragment() {
 
                 notificationBuilder
                     .setRequestPromotedOngoing(true)
-                    .setSmallIcon(utils.createTextIcon("${currentLine.name} ${shortCriticalText}", 96))
+                    .setSmallIcon(utils.createTextIcon(currentLine.name))
                     .setShortCriticalText(shortCriticalText)
                     .setStyle(progressStyle)
 
@@ -3222,12 +3047,8 @@ class MainFragment : Fragment() {
         //更新路线站点更新信息和系统通知
         refreshLineStationChangeInfo()
 
-        //刷新地图标点和轨迹
-        refreshMarkerAndTrack()
-
         //更新当前站点距离
         updCurrentDistance()
-
     }
 
     fun reverseLineDirection() {
@@ -3721,7 +3542,13 @@ class MainFragment : Fragment() {
 
     private fun initBottomInfoBox() {
         binding.bottomInfoBox.setContent {
-            BottomInfoBox()
+            val controller = remember { ThemeController(ColorSchemeMode.System) }
+            MiuixTheme(
+                controller = controller,
+                textStyles = utils.buildGalanoTextStyles()
+            ) {
+                BottomInfoBox()
+            }
         }
     }
 
@@ -3737,6 +3564,11 @@ class MainFragment : Fragment() {
             }
         }
 
+        val stationStatusText =
+            utils.getStationStatus(currentLineStationState.collectAsState().value)
+        val currentLineStationCnName = currentLineStation.cnName
+        val distanceText =
+            "${String.format(Locale.CHINA, "%.0f", currentDistanceToCurrentStation)}m"
 
         Column(
             modifier = Modifier
@@ -3760,19 +3592,95 @@ class MainFragment : Fragment() {
                 content = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             "$lineName 开往 $lastStationCnName",
-                            style = TextStyle(fontSize = 14.sp)
+                            fontSize = 14.sp,
                         )
-
+                        Text(
+                            "$stationStatusText $currentLineStationCnName $distanceText",
+                            fontSize = 14.sp,
+                        )
                     }
                 }
             )
         }
     }
 
+    private fun initStartLineSwitcherForResult() {
+        startLineSwitcherForResult =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                if (result.resultCode == Activity.RESULT_OK) {
+
+                    val data: Intent = result.data ?: return@registerForActivityResult
+
+                    val action = data.getIntExtra("action", -1)
+                    when (action) {
+
+                        utils.LOAD_LOCAL_LINE -> {
+                            val lineId = data.getIntExtra("lineId", -1)
+                            if (lineId == -1) {
+                                return@registerForActivityResult
+                            }
+                            setLine(lineDatabaseHelper.queryById(lineId).first())
+
+                            val sharedPreferences =
+                                requireContext().getSharedPreferences(
+                                    "lastRunningInfo",
+                                    MODE_PRIVATE
+                                )
+                            sharedPreferences.edit {
+                                remove("onlineLineUpId")
+                                remove("onlineLineDownId")
+                            }
+
+                            utils.haptic(binding.root)
+                        }
+
+                        utils.LOAD_LINE_ALL -> {
+                            loadLineAll(true)
+
+                            val sharedPreferences =
+                                requireContext().getSharedPreferences(
+                                    "lastRunningInfo",
+                                    MODE_PRIVATE
+                                )
+                            sharedPreferences.edit {
+                                remove("onlineLineUpId")
+                                remove("onlineLineDownId")
+                            }
+                        }
+
+                        utils.LOAD_CLOUD_LINE -> {
+                            @Suppress("DEPRECATION") val line =
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    data.getSerializableExtra("line", Line::class.java)
+                                } else {
+                                    data.getSerializableExtra("line") as? Line
+                                }
+
+                            if (line == null) {
+                                return@registerForActivityResult
+                            }
+
+                            line.name = getOnlineLineName(line.name)
+                            setLine(line)
+                            utils.haptic(binding.root)
+
+                        }
+
+                        utils.SET_TEMPORARY_LINE_NAME -> {
+                            val lineName =
+                                data.getStringExtra("lineName") ?: return@registerForActivityResult
+                            currentLine = currentLine.copy(name = lineName)
+                            binding.lineName = lineName
+                        }
+                    }
+                }
+            }
+    }
 
     fun updFloatingViewWidthAndMarginBottom() {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -3795,7 +3703,7 @@ class MainFragment : Fragment() {
         }
     }
 
-    fun isStationBearingOK(currentLineStation: Station): Boolean {
+    fun isStationBearingMatch(currentLineStation: Station): Boolean {
 
         // bearing < 0表示未设置方位角，始终判断为有效
         if (currentLineStation.bearing < 0) return true

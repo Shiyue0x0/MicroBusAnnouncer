@@ -6,11 +6,11 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import com.microbus.announcer.service.HTTPRequest
-import com.microbus.announcer.Utils
-import com.microbus.announcer.bean.AudioSourceType
-import com.microbus.announcer.bean.AnMediaItem
-import com.microbus.announcer.bean.MediaItemStatus
-import com.microbus.announcer.bean.NetworkInfo
+import com.microbus.announcer.util.Utils
+import com.microbus.announcer.model.AudioSourceType
+import com.microbus.announcer.model.AnMediaItem
+import com.microbus.announcer.model.MediaItemStatus
+import com.microbus.announcer.model.NetworkInfo
 import com.microbus.announcer.bean.Station
 import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.model.StationStatus
