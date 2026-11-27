@@ -162,7 +162,7 @@ class TranslationService private constructor(context: Context) {
         }
 
         // 2) 去重入队
-        val exists = taskQueue.any { it.station === station || it.station.id == station.id }
+        val exists = taskQueue.any { it.station.cnName == station.cnName }
         if (exists) {
             Log.d(tag, "任务已存在，跳过：$sourceText")
             return

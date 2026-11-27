@@ -62,6 +62,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -162,6 +164,7 @@ import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.databinding.DialogRunningInfoBinding
 import com.microbus.announcer.databinding.FragmentMainBinding
 import com.microbus.announcer.model.LineDirection
+import com.microbus.announcer.model.LineSourceType
 import com.microbus.announcer.model.StationStatus
 import com.microbus.announcer.model.TabPage
 import com.microbus.announcer.service.DrivingPlanning
@@ -229,7 +232,7 @@ class MainFragment : Fragment() {
 
     private var currentBearing = 0.0
 
-    private var currentDistanceToCurrentStation = 100.0
+    private var currentDistanceToCurrentStation by mutableDoubleStateOf(100.0)
     private var lastDistanceToCurrentStation = 100.0
 
     var originLine = Line()
@@ -261,7 +264,7 @@ class MainFragment : Fragment() {
 
 
     /**当前速度*/
-    private var currentSpeedKmH by androidx.compose.runtime.mutableDoubleStateOf(-1.0)
+    private var currentSpeedKmH by mutableDoubleStateOf(-1.0)
 
     /**路线到站序列*/
     private var lineArriveStationIdList = ArrayList<Int>()
@@ -1484,36 +1487,6 @@ class MainFragment : Fragment() {
             refreshUIAndPreloadingStationVoice()
         }
 
-//        if (false) {
-//            //切换到起点站按钮
-//            binding.startingStation.scaleX = -1f
-//            binding.startingStation.setOnClickListener {
-//                if (isOperationLock) {
-//                    utils.showMsg(resources.getString(R.string.operation_lock_on_tip))
-//                    return@setOnClickListener
-//                }
-//                if (_currentLineStationCount.value != 0) {
-//                    setStationAndState(0, StationStatus.ON_NEXT)
-//                    utils.haptic(binding.startingStation)
-//                }
-//
-//            }
-//
-//            //切换到终点站按钮
-//            binding.terminal.scaleX = 1f
-//            binding.terminal.setOnClickListener {
-//                if (isOperationLock) {
-//                    utils.showMsg(resources.getString(R.string.operation_lock_on_tip))
-//                    return@setOnClickListener
-//                }
-//                if (_currentLineStationCount.value != currentLineStationList.size - 1) {
-//                    setStationAndState(currentLineStationList.size - 1, StationStatus.ON_ARRIVE)
-//                    utils.haptic(binding.terminal)
-//                }
-//
-//            }
-//        }
-
         // 上站：短按=上站，长按=跳起点站
         binding.lastStation.setupTapLongPress(
             onClick = {
@@ -2286,6 +2259,11 @@ class MainFragment : Fragment() {
     var currentCityName = ""
     fun onMyLocationChange(location: AMapLocation) {
 
+//        Log.d("currentLineStationList", "")
+//        currentLineStationList.forEachIndexed { index, station ->
+//            Log.d("currentLineStationList", "${index}\t${station.cnName}")
+//        }
+
 //        utils.showMsg(location.city)
 //        Log.d("L2546", "")
 
@@ -2896,6 +2874,7 @@ class MainFragment : Fragment() {
             currentLineStation.cnName
         else
             currentLineStation.enName
+
         val terminalName = if (currentLineStationList.isNotEmpty()) {
             if (utils.getUILang() == "zh")
                 currentLineStationList.last().cnName
@@ -2910,6 +2889,8 @@ class MainFragment : Fragment() {
                 LocalTime.now(),
                 currentLine.id ?: -1,
                 currentLineStation.id ?: -1,
+                currentLine.cloudId,
+                currentLineStation.cloudId,
                 currentLine.name,
                 terminalName,
                 stationName,
@@ -3262,44 +3243,19 @@ class MainFragment : Fragment() {
             binding.mapBtnGroup.uncheck(binding.mapBtn.id)
             binding.lineStationCard.visibility = GONE
             (binding.lineStationList.adapter as StationOfLineAdapter).isShown = false
-//                enableEs = false
-
-//                binding.headerLeftNew.stopAnimation()
-//                binding.headerRightNew.stopAnimation()
-            binding.navStationName.stopAnimation()
-
-//                binding.headerLeftNew.visibility = GONE
-//                binding.headerRightNew.visibility = GONE
-            binding.navCard.visibility = GONE
         }
 
         if (!enableLowPowerMode) {
             binding.mapBtnGroup.check(binding.mapBtn.id)
             binding.lineStationCard.visibility = VISIBLE
             (binding.lineStationList.adapter as StationOfLineAdapter).isShown = true
-//                enableEs = true
-
-//                binding.headerLeftNew.startAnimation()
-//                binding.headerRightNew.startAnimation()
-            binding.navStationName.startAnimation()
-
-//                if (utils.getIsOpenLeftEs()) {
-//                    binding.headerLeftNew.visibility = VISIBLE
-//                }
-//                binding.headerRightNew.visibility = VISIBLE
-            if (utils.getIsNavMode()) {
-                binding.navCard.visibility = VISIBLE
-            }
         }
 
         prefs.edit {
             putBoolean("enableLowPowerMode", enableLowPowerMode)
         }
 
-        val actionName = if (enableLowPowerMode)
-            "进入"
-        else
-            "退出"
+        val actionName = if (enableLowPowerMode) "进入" else "退出"
         utils.showMsg("已${actionName}省电模式", true)
 
     }
@@ -3555,13 +3511,17 @@ class MainFragment : Fragment() {
     @Composable
     private fun BottomInfoBox() {
         var lineName by remember { mutableStateOf("") }
+        var firstStationCnName by remember { mutableStateOf("") }
         var lastStationCnName by remember { mutableStateOf("") }
+        var lineTypeText by remember { mutableStateOf("") }
 
         LaunchedEffect(currentLine, currentLine.name, currentLineDirection) {
             lineName = currentLine.name
             if (currentLineStationList.isNotEmpty()) {
                 lastStationCnName = currentLineStationList.last().cnName
+                firstStationCnName = currentLineStationList.first().cnName
             }
+            lineTypeText = if (currentLine.cloudId == "") "本地路线" else "在线路线"
         }
 
         val stationStatusText =
@@ -3569,6 +3529,13 @@ class MainFragment : Fragment() {
         val currentLineStationCnName = currentLineStation.cnName
         val distanceText =
             "${String.format(Locale.CHINA, "%.0f", currentDistanceToCurrentStation)}m"
+
+        val inStationDistance =
+            utils.getStationRangeByLineType(currentLine.type, "In").toInt()    // 进站临界距离
+        val outStationDistance =
+            utils.getStationRangeByLineType(currentLine.type, "Out").toInt()         // 出站临界距离
+        val inRangeText = "${inStationDistance}m进站"
+        val outRangeText = "${outStationDistance}m出站"
 
         Column(
             modifier = Modifier
@@ -3596,15 +3563,40 @@ class MainFragment : Fragment() {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            "$lineName 开往 $lastStationCnName",
-                            fontSize = 14.sp,
+                            "$firstStationCnName $lineName $lastStationCnName",
+                            fontSize = 16.sp,
                         )
                         Text(
                             "$stationStatusText $currentLineStationCnName $distanceText",
                             fontSize = 14.sp,
                         )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (text in listOf(lineTypeText, inRangeText, outRangeText)) {
+                                TextCapsule(text, 12)
+                            }
+                        }
                     }
                 }
+            )
+        }
+    }
+
+    @Composable
+    private fun TextCapsule(text: String, fontSize: Int) {
+        top.yukonga.miuix.kmp.basic.Card(
+            insideMargin = PaddingValues(
+                horizontal = (fontSize / 1.5).dp,
+                vertical = (fontSize / 3).dp
+            ),
+            colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(
+                color = colorResource(R.color.an_contain_bg_tran)
+            ),
+        ) {
+            Text(
+                text,
+                fontSize = fontSize.sp,
             )
         }
     }

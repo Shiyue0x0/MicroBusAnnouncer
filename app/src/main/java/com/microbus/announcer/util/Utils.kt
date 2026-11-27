@@ -1964,8 +1964,8 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                     cloudId = station.busStationId
                 )
                 CloudStationCache.put(cloudStation, line.busLineId)
-                Log.d("cloudStationAll", "")
-                CloudStationCache.getAll().forEach { Log.d("cloudStationAll", it.toString()) }
+//                Log.d("cloudStationAll", "")
+//                CloudStationCache.getAll().forEach { Log.d("cloudStationAll", it.toString()) }
             }
         }
     }

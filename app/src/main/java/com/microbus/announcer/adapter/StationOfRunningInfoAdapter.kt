@@ -30,7 +30,12 @@ class StationOfRunningInfoAdapter(
             val currentInfo = runningInfoList[i]
             val lastInfo = if (i > 0) runningInfoList[i - 1] else runningInfoList[i]
 
-            if (i == 0 || currentInfo.stationId != lastInfo.stationId) {
+            val isNotSameStation = if(currentInfo.cloudStationId == "")
+                currentInfo.stationId != lastInfo.stationId
+            else
+                currentInfo.cloudStationId != lastInfo.cloudStationId
+
+            if (i == 0 || isNotSameStation) {
                 stationInfoList.add(
                     StationInfo(
                         "${info.lineName} 开往 ${info.terminalName}",
