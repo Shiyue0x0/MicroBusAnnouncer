@@ -234,7 +234,7 @@ MapSettings : Fragment() {
                                     lineTrajectoryCorrection,
                                     setLineTrajectoryCorrection,
                                     title = "路线贴合道路",
-                                    text = "线路轨迹将贴合道路",
+                                    text = "从网络获取贴合道路的轨迹",
                                     icon = painterResource(id = R.drawable.road),
                                     key = "lineTrajectoryCorrection",
                                 )

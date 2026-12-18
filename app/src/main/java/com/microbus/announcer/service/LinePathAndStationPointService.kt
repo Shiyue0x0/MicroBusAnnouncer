@@ -113,6 +113,13 @@ class LinePathAndStationPointService(context: Context) {
 
     }
 
+    fun clear(){
+        // 路线
+        clearLinePath()
+        // 站点标点
+        clearStationPoint()
+    }
+
 
     /**
      * 获取路径

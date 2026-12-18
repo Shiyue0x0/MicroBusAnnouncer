@@ -1044,23 +1044,15 @@ class MainFragment : Fragment() {
                     currentLineStationList.subList(1, currentLineStationList.size - 1)
                 val waypoints = wayStationList.joinToString(separator = ";") { it.toLngLatString() }
 
+                linePathAndStationPointService.clear()
+
+                utils.showMsg("路径加载中")
                 val steps = planner.planDrivingSteps(
                     origin = origin,
                     destination = dest,
                     waypoints = waypoints
                 )
-
-//                steps.forEachIndexed { index, step ->
-//                    val stationCnName = currentLineStationList
-//                        .getOrNull(step.waypoint_index)
-//                        ?.cnName
-//
-//                    Log.d(
-//                        "L1258",
-//                        "i=${index + 1}, for_station=${step.waypoint_index + 1}, station=${stationCnName}, step=${step}" +
-//                                "distance=${step.step_distance}, polylinePoints=${step.polyline.size}"
-//                    )
-//                }
+                utils.showMsg("路径加载完成", true)
 
                 // 全站路线
                 if (currentLine.name != resources.getString(R.string.line_all)) {
