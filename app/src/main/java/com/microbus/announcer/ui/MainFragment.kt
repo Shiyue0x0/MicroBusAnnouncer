@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.colorResource
@@ -181,8 +182,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -476,6 +480,16 @@ class MainFragment : Fragment() {
 
                         }
 
+                    }
+
+                    // 站点操作对话框
+                    pendingStationDialogPosition?.let { position ->
+                        if (position in currentLineStationList.indices) {
+                            StationActionDialog(
+                                position = position,
+                                onDismiss = { pendingStationDialogPosition = null }
+                            )
+                        }
                     }
 
                 }
@@ -3313,14 +3327,40 @@ class MainFragment : Fragment() {
         })
     }
 
+    /** 待弹出站点操作对话框的站点下标（null 表示不显示） */
+    private var pendingStationDialogPosition by mutableStateOf<Int?>(null)
+
     fun onClickStation(position: Int) {
         if (isOperationLock) {
             utils.showMsg(resources.getString(R.string.operation_lock_on_tip))
             return
         }
 
-        val chosenStationCnName = currentLineStationList[position].cnName
-        val chosenStationEnName = currentLineStationList[position].enName
+        // 只记录要弹窗的站点下标，实际 UI 在 Compose 层渲染
+        pendingStationDialogPosition = position
+    }
+
+    fun mapToCenter(enableAnimate: Boolean) {
+        if (enableAnimate) {
+            aMap.stopAnimation()
+        }
+
+        val finalLngLat = getMapFinalLngLat(currentLngLat)
+
+        if (enableAnimate)
+            aMap.animateCamera(CameraUpdateFactory.changeLatLng(finalLngLat))
+        else
+            aMap.moveCamera(CameraUpdateFactory.changeLatLng(finalLngLat))
+    }
+
+    @Composable
+    private fun StationActionDialog(
+        position: Int,
+        onDismiss: () -> Unit
+    ) {
+        val station = currentLineStationList[position]
+        val chosenStationCnName = station.cnName
+        val chosenStationEnName = station.enName
 
         val upLineStation = if (currentLine.upCloudLineStation == "")
             currentLine.upLineStation
@@ -3332,8 +3372,6 @@ class MainFragment : Fragment() {
         else
             currentLine.downCloudLineStation
 
-
-        // 上/下行线路
         val lineList = when (currentLineDirection) {
             LineDirection.ON_UP -> upLineStation.split(" ")
             LineDirection.ON_DOWN -> downLineStation.split(" ")
@@ -3358,59 +3396,98 @@ class MainFragment : Fragment() {
             currentLineTerminalIndex = lineList.size - 1
         }
 
+        OverlayDialog(
+            title = "${position + 1} $chosenStationCnName",
+            show = true,
+            onDismissRequest = onDismiss,
+            defaultWindowInsetsPadding = false
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                // 英文站名，单独一行
+                Text(
+                    text = chosenStationEnName,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center
+                )
 
-        val station = currentLineStationList[position]
+                // 设为当前站点，单独一行
+                TextButton(
+                    text = "设为当前站点",
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = MiuixTheme.colorScheme.primary,
+                        textColor = Color.White
+                    ),
+                    onClick = {
+                        setStationAndState(position, _currentLineStationState.value)
+                        refreshLineStationListAndNotice()
+                        utils.haptic(binding.lineStationList)
+                        onDismiss()
+                    }
+                )
 
-        MaterialAlertDialogBuilder(requireContext(), R.style.CustomAlertDialogStyle)
-            .setTitle("${position + 1} $chosenStationCnName")
-            .setMessage(chosenStationEnName)
-            .setPositiveButton("设为区间起点") { _, _ ->
-                currentLineStartingIndex = currentLineStationList.indexOf(station)
-                Log.d("currentLineIndex", "$currentLineStartingIndex $currentLineTerminalIndex")
+                // 设为区间起点 / 设为区间终点，同一行
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TextButton(
+                        text = "设为区间起点",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            currentLineStartingIndex = currentLineStationList.indexOf(station)
+                            Log.d(
+                                "currentLineIndex",
+                                "$currentLineStartingIndex $currentLineTerminalIndex"
+                            )
 
-                if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
-                    utils.showMsg("不能将原终点站设置为起点站")
-                    return@setPositiveButton
+                            if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
+                                utils.showMsg("不能将原终点站设置为起点站")
+                                return@TextButton
+                            }
+
+                            setShuttleLine(
+                                lineList,
+                                currentLineStartingIndex,
+                                currentLineTerminalIndex
+                            )
+                            onDismiss()
+                        }
+                    )
+
+                    TextButton(
+                        text = "设为区间终点",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            currentLineTerminalIndex = currentLineStationList.indexOf(station)
+
+                            if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
+                                utils.showMsg("不能将原起点站设置终点站")
+                                return@TextButton
+                            }
+
+                            setShuttleLine(
+                                lineList,
+                                currentLineStartingIndex,
+                                currentLineTerminalIndex
+                            )
+                            onDismiss()
+                        }
+                    )
                 }
 
-                setShuttleLine(
-                    lineList,
-                    currentLineStartingIndex,
-                    currentLineTerminalIndex
+                // 取消，单独一行
+                TextButton(
+                    text = "取消",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismiss
                 )
             }
-            .setNegativeButton("设为区间终点") { _, _ ->
-                currentLineTerminalIndex = currentLineStationList.indexOf(station)
-
-                if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
-                    utils.showMsg("不能将原起点站设置终点站")
-                    return@setNegativeButton
-                }
-
-                setShuttleLine(
-                    lineList,
-                    currentLineStartingIndex,
-                    currentLineTerminalIndex
-                )
-            }
-            .setNeutralButton("设为当前站点") { _, _ ->
-                setStationAndState(position, _currentLineStationState.value)
-                refreshLineStationListAndNotice()
-                utils.haptic(binding.lineStationList)
-            }.show()
-    }
-
-    fun mapToCenter(enableAnimate: Boolean) {
-        if (enableAnimate) {
-            aMap.stopAnimation()
         }
-
-        val finalLngLat = getMapFinalLngLat(currentLngLat)
-
-        if (enableAnimate)
-            aMap.animateCamera(CameraUpdateFactory.changeLatLng(finalLngLat))
-        else
-            aMap.moveCamera(CameraUpdateFactory.changeLatLng(finalLngLat))
     }
 
 
