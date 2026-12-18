@@ -3,6 +3,7 @@ package com.microbus.announcer.service
 import android.content.Context
 import android.util.Log
 import com.amap.api.maps.model.LatLng
+import com.microbus.announcer.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -12,10 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import com.microbus.announcer.R
-import com.microbus.announcer.util.Utils
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.content.edit
 
 class DrivingPlanning(context: Context) {
 
@@ -26,7 +24,6 @@ class DrivingPlanning(context: Context) {
         .writeTimeout(5, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
         .build()
-    private val utils = Utils(context)
 
     private val apiKey = appContext.getString(R.string.amapKey_web)
 
@@ -73,7 +70,7 @@ class DrivingPlanning(context: Context) {
         origin: String,
         destination: String,
         waypoints: String?
-    ): String? = withContext(Dispatchers.IO) {
+    ): String = withContext(Dispatchers.IO) {
 
         // 1. 解析出完整站点序列：origin -> wp1 -> ... -> destination
         val waypointList: List<String> = waypoints
@@ -116,7 +113,7 @@ class DrivingPlanning(context: Context) {
         destination: String,
         waypoints: String?
     ): List<Step> {
-        val jsonStr = planDrivingRoute(origin, destination, waypoints) ?: return emptyList()
+        val jsonStr = planDrivingRoute(origin, destination, waypoints)
         return parseSteps(jsonStr)
     }
 
@@ -146,7 +143,7 @@ class DrivingPlanning(context: Context) {
         Thread.sleep(400)
 
         // 2. 请求
-        val body = requestOnce(segOrigin, segDest, null)
+        val body = requestOnce(segOrigin, segDest)
         if (body != null) {
             val steps = parseSteps(body)
             if (steps.isNotEmpty()) {
@@ -201,7 +198,7 @@ class DrivingPlanning(context: Context) {
     private fun writeCache(key: String, steps: List<Step>) {
         try {
             val prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            prefs.edit().putString(key, serializeSteps(steps)).apply()
+            prefs.edit {putString(key, serializeSteps(steps)) }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -275,7 +272,7 @@ class DrivingPlanning(context: Context) {
      * 单次请求
      * 返回原始 JSON 字符串；网络异常或非 200 返回 null
      */
-    private fun requestOnce(origin: String, destination: String, waypoints: String?): String? {
+    private fun requestOnce(origin: String, destination: String): String? {
         val formBodyBuilder = FormBody.Builder()
             .add("key", apiKey)
             .add("origin", origin)
@@ -283,9 +280,6 @@ class DrivingPlanning(context: Context) {
             .add("strategy", "2")
             .add("show_fields", "navi,polyline")
 
-        if (!waypoints.isNullOrBlank()) {
-            formBodyBuilder.add("waypoints", waypoints)
-        }
 
         val request = Request.Builder()
             .url(URL_DRIVING)
@@ -294,13 +288,13 @@ class DrivingPlanning(context: Context) {
 
         return try {
             client.newCall(request).execute().use { response ->
-                val bodyStr = response.body?.string() ?: ""
+                val bodyStr = response.body.string()
                 if (!response.isSuccessful) {
                     Log.e(
                         "L47",
                         "requestOnce HTTP failed: code=${response.code}, " +
                                 "message=${response.message}, origin=$origin, destination=$destination, " +
-                                "waypoints=$waypoints, body=$bodyStr"
+                                "body=$bodyStr"
                     )
                     return null
                 }
@@ -315,7 +309,7 @@ class DrivingPlanning(context: Context) {
                                 "requestOnce amap business failed: status=$status, " +
                                         "info=${json.optString("info")}, " +
                                         "infocode=${json.optString("infocode")}, " +
-                                        "origin=$origin, destination=$destination, waypoints=$waypoints"
+                                        "origin=$origin, destination=$destination,"
                             )
                         }
                     } catch (e: Exception) {
@@ -328,7 +322,7 @@ class DrivingPlanning(context: Context) {
             Log.e(
                 "L47",
                 "requestOnce IOException: ${e.javaClass.simpleName}: ${e.message}, " +
-                        "origin=$origin, destination=$destination, waypoints=$waypoints",
+                        "origin=$origin, destination=$destination",
                 e
             )
             null
@@ -336,7 +330,7 @@ class DrivingPlanning(context: Context) {
             Log.e(
                 "L47",
                 "requestOnce unexpected error: ${e.javaClass.simpleName}: ${e.message}, " +
-                        "origin=$origin, destination=$destination, waypoints=$waypoints",
+                        "origin=$origin, destination=$destination",
                 e
             )
             null
@@ -463,4 +457,24 @@ class DrivingPlanning(context: Context) {
             .put("route", mergedRoute)
             .toString()
     }
+
+    /**
+     * 清除所有网络轨迹缓存（删除 SharedPreferences 中所有 key 以 seg_ 开头的缓存项）
+     *
+     * @param context 任意 Context，内部会使用 applicationContext
+     */
+    fun clearCache(context: Context) {
+        try {
+            val prefs = context.applicationContext
+                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            prefs.edit {
+                prefs.all.keys
+                    .filter { it.startsWith(PREF_KEY_PREFIX) }
+                    .forEach { remove(it) }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
 }

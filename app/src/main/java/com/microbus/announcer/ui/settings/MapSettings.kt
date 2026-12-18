@@ -35,6 +35,7 @@ import androidx.fragment.app.Fragment
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.microbus.announcer.R
+import com.microbus.announcer.service.DrivingPlanning
 import com.microbus.announcer.util.Utils
 import com.microbus.announcer.ui.compose.AnSmallTopAppBar
 import com.microbus.announcer.ui.compose.BaseSettingItem
@@ -238,6 +239,7 @@ MapSettings : Fragment() {
                                     icon = painterResource(id = R.drawable.road),
                                     key = "lineTrajectoryCorrection",
                                 )
+                                ClearDrivingPlanningCacheItem()
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
                         }
@@ -318,6 +320,29 @@ MapSettings : Fragment() {
             },
             rightContain = {
 
+            },
+        )
+    }
+
+    @Composable
+    fun ClearDrivingPlanningCacheItem() {
+        BaseSettingItem(
+            "清除网络轨迹缓存", "", painterResource(id = R.drawable.road),
+            {
+                MaterialAlertDialogBuilder(
+                    requireContext(),
+                    R.style.CustomAlertDialogStyle
+                )
+                    .setTitle("清除网络轨迹缓存")
+                    .setMessage("确定要清除所有网络轨迹缓存吗？此操作不可撤销。")
+                    .setPositiveButton("清除") { _, _ ->
+                        // 删除 DrivingPlanning 的缓存
+                        val planner = DrivingPlanning(requireContext())
+                        planner.clearCache(requireContext())
+                        utils.showMsg("网络轨迹缓存已清除")
+                    }
+                    .setNegativeButton(getString(android.R.string.cancel), null)
+                    .show()
             },
         )
     }

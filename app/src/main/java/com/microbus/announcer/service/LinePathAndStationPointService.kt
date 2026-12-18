@@ -73,6 +73,8 @@ class LinePathAndStationPointService(context: Context) {
         ID
     }
 
+    private lateinit var aMap: AMap
+
     /**
      * 绘制线路和站点
      */
@@ -87,15 +89,39 @@ class LinePathAndStationPointService(context: Context) {
         showInUpperHalf: Boolean = false
     ) {
 
+        init(aMap, stationList, markerNumberType)
+
+        // 路线
+        drawLinePaths(steps, lineName, moveMapToLine, showInUpperHalf)
+
+        // 站点标点
+        drawStationPoints(markerTitlePrefix)
+
+//        Log.d("draw", "draw finish: ${linePathList.size}, ${stationPointList.size}")
+
+    }
+
+    fun init(
+        aMap: AMap,
+        stationList: ArrayList<Station>,
+        markerNumberType: MarkerNumberType = MarkerNumberType.INDEX
+    ) {
         oldStationIndex = null
         newStationIndex = null
         oldStationState = null
         newStationState = null
 
+        this.aMap = aMap
         this.stationList = stationList
         this.markerNumberType = markerNumberType
+    }
 
-        // 路线
+    fun drawLinePaths(
+        steps: List<DrivingPlanning.Step>?,
+        lineName: String,
+        moveMapToLine: Boolean = true,
+        showInUpperHalf: Boolean = false
+    ) {
         clearLinePath()
         if (lineName != appContext.resources.getString(R.string.line_all)) {
             val mSteps = getLinePath(stationList, steps)
@@ -104,16 +130,16 @@ class LinePathAndStationPointService(context: Context) {
                 moveMapToLine(aMap, showInUpperHalf)
             }
         }
-
-        // 站点标点
-        clearStationPoint()
-        drawStationPoint(aMap, stationList, markerTitlePrefix)
-
-        Log.d("draw", "draw finish: ${linePathList.size}, ${stationPointList.size}")
-
     }
 
-    fun clear(){
+    fun drawStationPoints(
+        markerTitlePrefix: String = "marker"
+    ) {
+        clearStationPoint()
+        drawStationPoint(aMap, stationList, markerTitlePrefix)
+    }
+
+    fun clear() {
         // 路线
         clearLinePath()
         // 站点标点

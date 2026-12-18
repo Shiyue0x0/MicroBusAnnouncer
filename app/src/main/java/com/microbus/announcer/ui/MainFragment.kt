@@ -12,7 +12,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.content.Context.NOTIFICATION_SERVICE
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
@@ -164,7 +163,6 @@ import com.microbus.announcer.database.StationDatabaseHelper
 import com.microbus.announcer.databinding.DialogRunningInfoBinding
 import com.microbus.announcer.databinding.FragmentMainBinding
 import com.microbus.announcer.model.LineDirection
-import com.microbus.announcer.model.LineSourceType
 import com.microbus.announcer.model.StationStatus
 import com.microbus.announcer.model.TabPage
 import com.microbus.announcer.service.DrivingPlanning
@@ -1028,6 +1026,12 @@ class MainFragment : Fragment() {
 
         refreshUIAndPreloadingStationVoice()
 
+        linePathAndStationPointService.clear()
+
+        linePathAndStationPointService.init(aMap, currentLineStationList)
+        linePathAndStationPointService.drawStationPoints()
+
+
         // TODO 驾车规划（获取 路线轨迹 和 导航信息）
         if (utils.getIsEnableOnlineNavigation() || utils.getIsLineTrajectoryCorrection()) {
             lifecycleScope.launch {
@@ -1044,14 +1048,15 @@ class MainFragment : Fragment() {
                     currentLineStationList.subList(1, currentLineStationList.size - 1)
                 val waypoints = wayStationList.joinToString(separator = ";") { it.toLngLatString() }
 
-                linePathAndStationPointService.clear()
 
                 utils.showMsg("路径加载中")
+
                 val steps = planner.planDrivingSteps(
                     origin = origin,
                     destination = dest,
                     waypoints = waypoints
                 )
+
                 utils.showMsg("路径加载完成", true)
 
                 // 全站路线
@@ -1059,19 +1064,17 @@ class MainFragment : Fragment() {
                     navigationService.startNavigation(steps)
                 }
 
-                drawLinePathAndStationPoint(steps)
+                drawLinePath(steps)
 
             }
         } else {
-            drawLinePathAndStationPoint(null)
+            drawLinePath(null)
         }
     }
 
 
-    private fun drawLinePathAndStationPoint(onlineSteps: List<DrivingPlanning.Step>?) {
-        linePathAndStationPointService.draw(
-            aMap,
-            currentLineStationList,
+    private fun drawLinePath(onlineSteps: List<DrivingPlanning.Step>?) {
+        linePathAndStationPointService.drawLinePaths(
             onlineSteps,
             currentLine.name
         )
@@ -3320,12 +3323,11 @@ class MainFragment : Fragment() {
 
 
         val station = currentLineStationList[position]
-        val startingId = station.id
 
         MaterialAlertDialogBuilder(requireContext(), R.style.CustomAlertDialogStyle)
             .setTitle("${position + 1} $chosenStationCnName")
             .setMessage(chosenStationEnName)
-            .setPositiveButton("设为区间起点") { p0, p1 ->
+            .setPositiveButton("设为区间起点") { _, _ ->
                 currentLineStartingIndex = currentLineStationList.indexOf(station)
                 Log.d("currentLineIndex", "$currentLineStartingIndex $currentLineTerminalIndex")
 
@@ -3346,7 +3348,7 @@ class MainFragment : Fragment() {
                     currentLineTerminalIndex
                 )
             }
-            .setNegativeButton("设为区间终点") { p0, p1 ->
+            .setNegativeButton("设为区间终点") { _, _ ->
                 currentLineTerminalIndex = currentLineStationList.indexOf(station)
 
 //                if (currentLineTerminalIndex == -1) currentLineTerminalIndex =
