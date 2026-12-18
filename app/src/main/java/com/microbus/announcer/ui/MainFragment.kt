@@ -834,10 +834,23 @@ class MainFragment : Fragment() {
         return "$lng,$lat"
     }
 
+    /** 路线加载代际令牌，用于丢弃过期的异步结果 */
+    private var lineLoadToken = 0
+
+    /** 当前正在进行的路线加载协程 */
+    private var lineLoadJob: Job? = null
+
+    /** 车站状态观察是否已注册（只注册一次） */
+    private var stationStateObserved = false
+
     /**
      * 加载路线
      */
     fun loadLine(line: Line) {
+
+        // ★ 每次加载递增令牌；旧协程完成后会发现 token 已过期而放弃
+        val token = ++lineLoadToken
+        lineLoadJob?.cancel()          // 取消上一次进行中的加载
 
         //切换当前路线
         currentLine = line
@@ -1032,40 +1045,60 @@ class MainFragment : Fragment() {
         linePathAndStationPointService.drawStationPoints()
 
 
-        // TODO 驾车规划（获取 路线轨迹 和 导航信息）
+// TODO 驾车规划（获取 路线轨迹 和 导航信息）
         if (utils.getIsEnableOnlineNavigation() || utils.getIsLineTrajectoryCorrection()) {
-            lifecycleScope.launch {
-                val planner = DrivingPlanning(requireContext())
+            val stationSnapshot = ArrayList(currentLineStationList)   // ★ 快照，避免异步期间被清空/改写
+            val lineNameSnapshot = currentLine.name
 
-                val firstStation = currentLineStationList.first()
-                val lastStation = currentLineStationList.last()
+            if (stationSnapshot.size < 2) {
+                // 站点不足，无法规划，直接画本地路径
+                drawLinePath(null)
+                return
+            }
 
-                val origin = firstStation.toLngLatString()
-                val dest = lastStation.toLngLatString()
+            lineLoadJob = lifecycleScope.launch {
+                try {
+                    val planner = DrivingPlanning(requireContext())
 
-                // 途径站点
-                val wayStationList =
-                    currentLineStationList.subList(1, currentLineStationList.size - 1)
-                val waypoints = wayStationList.joinToString(separator = ";") { it.toLngLatString() }
+                    val origin = stationSnapshot.first().toLngLatString()
+                    val dest = stationSnapshot.last().toLngLatString()
+                    val waypoints = stationSnapshot
+                        .subList(1, stationSnapshot.size - 1)
+                        .joinToString(separator = ";") { it.toLngLatString() }
 
+                    utils.showMsg("路径加载中")
 
-                utils.showMsg("路径加载中")
+                    // ★ planDrivingSteps 必须是 suspend 函数；如果不是，
+                    //   请改成 withContext(Dispatchers.IO) { ... } 包住回调/阻塞调用，
+                    //   或者在 DrivingPlanning 里暴露 suspend 版本。
+                    val steps = planner.planDrivingSteps(
+                        origin = origin,
+                        destination = dest,
+                        waypoints = waypoints
+                    )
 
-                val steps = planner.planDrivingSteps(
-                    origin = origin,
-                    destination = dest,
-                    waypoints = waypoints
-                )
+                    // ★ 关键：回到主线程后先校验令牌，过期则丢弃
+                    if (!isActive || token != lineLoadToken) {
+                        Log.d(tag, "loadLine(token=$token) 已过期，丢弃规划结果")
+                        return@launch
+                    }
 
-                utils.showMsg("路径加载完成", true)
+                    utils.showMsg("路径加载完成", true)
 
-                // 全站路线
-                if (currentLine.name != resources.getString(R.string.line_all)) {
-                    navigationService.startNavigation(steps)
+                    // 全站路线不启动导航
+                    if (lineNameSnapshot != resources.getString(R.string.line_all)) {
+                        navigationService.startNavigation(steps)
+                    }
+
+                    drawLinePath(steps)
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce   // 协程取消要向上传播
+                } catch (e: Exception) {
+                    Log.e(tag, "路径规划失败", e)
+                    if (token == lineLoadToken) {
+                        drawLinePath(null)   // 失败时退回本地路径，避免地图空白
+                    }
                 }
-
-                drawLinePath(steps)
-
             }
         } else {
             drawLinePath(null)
@@ -1078,7 +1111,11 @@ class MainFragment : Fragment() {
             onlineSteps,
             currentLine.name
         )
-        observeStationState(viewLifecycleOwner.lifecycleScope)
+        // ★ 观察只注册一次
+        if (!stationStateObserved) {
+            stationStateObserved = true
+            observeStationState(viewLifecycleOwner.lifecycleScope)
+        }
     }
 
     private val mockLocation = false
@@ -3331,12 +3368,6 @@ class MainFragment : Fragment() {
                 currentLineStartingIndex = currentLineStationList.indexOf(station)
                 Log.d("currentLineIndex", "$currentLineStartingIndex $currentLineTerminalIndex")
 
-//                if (currentLineStartingIndex == -1) currentLineStartingIndex = 0
-
-//                if (currentLineTerminalIndex < currentLineStartingIndex || currentLineTerminalIndex == Int.MAX_VALUE) {
-//                    currentLineTerminalIndex = lineList.size - 1
-//                }
-
                 if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
                     utils.showMsg("不能将原终点站设置为起点站")
                     return@setPositiveButton
@@ -3350,13 +3381,6 @@ class MainFragment : Fragment() {
             }
             .setNegativeButton("设为区间终点") { _, _ ->
                 currentLineTerminalIndex = currentLineStationList.indexOf(station)
-
-//                if (currentLineTerminalIndex == -1) currentLineTerminalIndex =
-//                    lineList.size - 1
-
-//                if (currentLineTerminalIndex < currentLineStartingIndex || currentLineStartingIndex == -1) {
-//                    currentLineStartingIndex = 0
-//                }
 
                 if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
                     utils.showMsg("不能将原起点站设置终点站")
