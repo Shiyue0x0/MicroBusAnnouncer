@@ -1,5 +1,10 @@
+import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.variant.impl.VariantOutputImpl
+import java.text.SimpleDateFormat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -72,6 +77,23 @@ android {
 
     layout.buildDirectory.set(file("C:/AndroidBuilds/Announcer"))
 
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val outputImpl = output as VariantOutputImpl
+            val versionName = android.defaultConfig.versionName ?: "1.0"
+            val buildType = variant.buildType ?: "unknown"
+            val buildTime: String = SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())
+
+            // 获取 ABI 过滤信息
+            val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }
+                ?.identifier ?: "universal"
+
+            outputImpl.outputFileName.set("An-${versionName}-${abi}.apk")
+        }
+    }
 }
 
 dependencies {

@@ -1044,7 +1044,7 @@ class MainFragment : Fragment() {
                     currentLineStationList.subList(1, currentLineStationList.size - 1)
                 val waypoints = wayStationList.joinToString(separator = ";") { it.toLngLatString() }
 
-                val steps: List<DrivingPlanning.Step> = planner.planDrivingSteps(
+                val steps = planner.planDrivingSteps(
                     origin = origin,
                     destination = dest,
                     waypoints = waypoints
@@ -3210,24 +3210,25 @@ class MainFragment : Fragment() {
         currentLineStartingIndex: Int,
         currentLineTerminalIndex: Int
     ) {
-        val newLine = Line(
-            id = originLine.id,
-            name = originLine.name,
-//            isUpAndDownInvert = originLine.isUpAndDownInvert,
-            upLineStation = originLine.upLineStation,
-            downLineStation = originLine.downLineStation
-        )
+        val newLine = originLine.copy()
 
         val stationRange = lineList.slice(currentLineStartingIndex..currentLineTerminalIndex)
         val stationStr = stationRange.joinToString(" ")
 
         when (currentLineDirection) {
             LineDirection.ON_UP -> {
-                newLine.upLineStation = stationStr
+                if (newLine.upLineStation != "")
+                    newLine.upLineStation = stationStr
+                else
+                    newLine.upCloudLineStation = stationStr
             }
 
             LineDirection.ON_DOWN -> {
-                newLine.downLineStation = stationStr
+                if (newLine.downLineStation != "")
+                    newLine.downLineStation = stationStr
+                else
+                    newLine.downCloudLineStation = stationStr
+
             }
         }
 
@@ -3289,10 +3290,31 @@ class MainFragment : Fragment() {
         val chosenStationCnName = currentLineStationList[position].cnName
         val chosenStationEnName = currentLineStationList[position].enName
 
+        val upLineStation = if (currentLine.upCloudLineStation == "")
+            currentLine.upLineStation
+        else
+            currentLine.upCloudLineStation
+
+        val downLineStation = if (currentLine.downCloudLineStation == "")
+            currentLine.downLineStation
+        else
+            currentLine.downCloudLineStation
+
+
+        // 上/下行线路
+        val lineList = when (currentLineDirection) {
+            LineDirection.ON_UP -> upLineStation.split(" ")
+            LineDirection.ON_DOWN -> downLineStation.split(" ")
+            else -> emptyList()
+        }
+
         var currentLineStartingIndex = when (currentLineDirection) {
             LineDirection.ON_UP -> currentUpLineStartingIndex
             LineDirection.ON_DOWN -> currentDownLineStartingIndex
             else -> 0
+        }
+        if (currentLineStartingIndex == -1) {
+            currentLineStartingIndex = 0
         }
 
         var currentLineTerminalIndex = when (currentLineDirection) {
@@ -3300,74 +3322,59 @@ class MainFragment : Fragment() {
             LineDirection.ON_DOWN -> currentDownLineTerminalIndex
             else -> 0
         }
-
-        // 上/下行线路
-        val lineList = when (currentLineDirection) {
-            LineDirection.ON_UP -> currentLine.upLineStation.split(" ")
-            LineDirection.ON_DOWN -> currentLine.downLineStation.split(" ")
-            else -> emptyList()
+        if (currentLineTerminalIndex == Int.MAX_VALUE) {
+            currentLineTerminalIndex = lineList.size - 1
         }
 
-        val startingId = currentLineStationList[position].id
+
+        val station = currentLineStationList[position]
+        val startingId = station.id
 
         MaterialAlertDialogBuilder(requireContext(), R.style.CustomAlertDialogStyle)
             .setTitle("${position + 1} $chosenStationCnName")
             .setMessage(chosenStationEnName)
-            .setPositiveButton(
-                "设为区间起点",
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(p0: DialogInterface?, p1: Int) {
+            .setPositiveButton("设为区间起点") { p0, p1 ->
+                currentLineStartingIndex = currentLineStationList.indexOf(station)
+                Log.d("currentLineIndex", "$currentLineStartingIndex $currentLineTerminalIndex")
 
-                        currentLineStartingIndex =
-                            lineList.indexOf(startingId.toString())
+//                if (currentLineStartingIndex == -1) currentLineStartingIndex = 0
 
-                        if (currentLineStartingIndex == -1) currentLineStartingIndex = 0
+//                if (currentLineTerminalIndex < currentLineStartingIndex || currentLineTerminalIndex == Int.MAX_VALUE) {
+//                    currentLineTerminalIndex = lineList.size - 1
+//                }
 
-                        if (currentLineTerminalIndex < currentLineStartingIndex || currentLineTerminalIndex == Int.MAX_VALUE) {
-                            currentLineTerminalIndex = lineList.size - 1
-                        }
+                if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
+                    utils.showMsg("不能将原终点站设置为起点站")
+                    return@setPositiveButton
+                }
 
-                        if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
-                            utils.showMsg("不能将原终点站设置为起点站")
-                            return
-                        }
+                setShuttleLine(
+                    lineList,
+                    currentLineStartingIndex,
+                    currentLineTerminalIndex
+                )
+            }
+            .setNegativeButton("设为区间终点") { p0, p1 ->
+                currentLineTerminalIndex = currentLineStationList.indexOf(station)
 
-                        setShuttleLine(
-                            lineList,
-                            currentLineStartingIndex,
-                            currentLineTerminalIndex
-                        )
+//                if (currentLineTerminalIndex == -1) currentLineTerminalIndex =
+//                    lineList.size - 1
 
-                    }
-                })
-            .setNegativeButton(
-                "设为区间终点",
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(p0: DialogInterface?, p1: Int) {
+//                if (currentLineTerminalIndex < currentLineStartingIndex || currentLineStartingIndex == -1) {
+//                    currentLineStartingIndex = 0
+//                }
 
-                        currentLineTerminalIndex =
-                            lineList.indexOf(startingId.toString())
+                if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
+                    utils.showMsg("不能将原起点站设置终点站")
+                    return@setNegativeButton
+                }
 
-                        if (currentLineTerminalIndex == -1) currentLineTerminalIndex =
-                            lineList.size - 1
-
-                        if (currentLineTerminalIndex < currentLineStartingIndex || currentLineStartingIndex == -1) {
-                            currentLineStartingIndex = 0
-                        }
-
-                        if (currentLineTerminalIndex - currentLineStartingIndex < 1) {
-                            utils.showMsg("不能将原起点站设置终点站")
-                            return
-                        }
-
-                        setShuttleLine(
-                            lineList,
-                            currentLineStartingIndex,
-                            currentLineTerminalIndex
-                        )
-
-                    }
-                })
+                setShuttleLine(
+                    lineList,
+                    currentLineStartingIndex,
+                    currentLineTerminalIndex
+                )
+            }
             .setNeutralButton("设为当前站点") { _, _ ->
                 setStationAndState(position, _currentLineStationState.value)
                 refreshLineStationListAndNotice()

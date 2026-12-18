@@ -12,7 +12,7 @@ class LineDatabaseHelper private constructor(
     context: Context?,
     dbName: String = context?.getExternalFilesDir("")?.path + "/database/line.db"
 ) :
-    DatabaseHelper(context, dbName, 4) {
+    DatabaseHelper(context, dbName, 5) {
 
     private val tableName = "line"
 
@@ -61,22 +61,7 @@ class LineDatabaseHelper private constructor(
             }
         }
 
-        // 自 Version 3 起，新增upCloudLineStation/downCloudLineStation
-        if (oldVersion < 3) {
-            try {
-                val alterSql =
-                    "ALTER TABLE $tableName ADD COLUMN upCloudLineStation VARCHAR DEFAULT ''," +
-                            "ALTER TABLE $tableName ADD COLUMN downCloudLineStation VARCHAR DEFAULT '';"
-                db?.execSQL(alterSql)
-                Log.d(tag, "数据库升级：已添加列 upCloudLineStation/downCloudLineStation")
-            } catch (e: SQLException) {
-                // 列已存在时忽略异常（保证向下兼容）
-                Log.d(tag, "列 upCloudLineStation/downCloudLineStation 已存在，跳过添加")
-            }
-        }
-
         // 自 Version 4 起，新增cloudId
-
         if (oldVersion < 4) {
             try {
                 val alterSql = "ALTER TABLE $tableName ADD COLUMN cloudId VARCHAR DEFAULT '';"
@@ -88,7 +73,35 @@ class LineDatabaseHelper private constructor(
             }
         }
 
+        // 自 Version 5 起，新增upCloudLineStation/downCloudLineStation
+        if (oldVersion < 5) {
+            addColumnIfNotExists(db, "upCloudLineStation", "VARCHAR DEFAULT ''")
+            addColumnIfNotExists(db, "downCloudLineStation", "VARCHAR DEFAULT ''")
+        }
+    }
 
+    private fun addColumnIfNotExists(
+        db: SQLiteDatabase?,
+        columnName: String,
+        columnDef: String
+    ) {
+        if (db == null) return
+        var exists = false
+        db.rawQuery("PRAGMA table_info($tableName)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex) == columnName) {
+                    exists = true
+                    break
+                }
+            }
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE $tableName ADD COLUMN $columnName $columnDef")
+            Log.d(tag, "数据库升级：已添加列 $columnName")
+        } else {
+            Log.d(tag, "列 $columnName 已存在，跳过")
+        }
     }
 
     fun insert(line: Line): Long {
@@ -261,10 +274,16 @@ class LineDatabaseHelper private constructor(
                         c.getString(idxType).orEmpty().ifEmpty { "B" }
                     } else "B",
                     isRingRoute = idxRing >= 0 && c.getInt(idxRing) == 1,
-                    upCloudLineStation = if (idxUpCloudLineStation >= 0 && !c.isNull(idxUpCloudLineStation)) {
+                    upCloudLineStation = if (idxUpCloudLineStation >= 0 && !c.isNull(
+                            idxUpCloudLineStation
+                        )
+                    ) {
                         c.getString(idxUpCloudLineStation).orEmpty()
                     } else "",
-                    downCloudLineStation = if (idxDownCloudLineStation >= 0 && !c.isNull(idxDownCloudLineStation)) {
+                    downCloudLineStation = if (idxDownCloudLineStation >= 0 && !c.isNull(
+                            idxDownCloudLineStation
+                        )
+                    ) {
                         c.getString(idxDownCloudLineStation).orEmpty()
                     } else "",
                     cloudId = if (idxCloudId >= 0 && !c.isNull(idxCloudId)) {
