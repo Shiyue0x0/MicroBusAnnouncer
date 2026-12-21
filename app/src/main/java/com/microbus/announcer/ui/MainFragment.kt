@@ -1067,7 +1067,7 @@ class MainFragment : Fragment() {
 
                 if (stationSnapshot.size < 2) {
                     // 站点不足，无法规划，直接画本地路径
-                    drawLinePath(null)
+                    drawLinePath(null,)
                     return
                 }
 
@@ -1086,6 +1086,7 @@ class MainFragment : Fragment() {
                         // ★ planDrivingSteps 必须是 suspend 函数；如果不是，
                         //   请改成 withContext(Dispatchers.IO) { ... } 包住回调/阻塞调用，
                         //   或者在 DrivingPlanning 里暴露 suspend 版本。
+                        var lastProgressSteps : List<DrivingPlanning.Step> = emptyList()
                         val steps = planner.planDrivingSteps(
                             origin = origin,
                             destination = dest,
@@ -1093,7 +1094,8 @@ class MainFragment : Fragment() {
                             onProgress = { progressSteps ->
                                 // 回调在主线程触发；令牌过期则丢弃，避免旧线路覆盖新线路
                                 if (isActive && token == lineLoadToken) {
-                                    drawLinePath(progressSteps)
+                                    drawLinePath(progressSteps, moveMapToLine = false)
+                                    lastProgressSteps = progressSteps
                                 }
                             }
                         )
@@ -1104,6 +1106,7 @@ class MainFragment : Fragment() {
                             return@launch
                         }
 
+                        drawLinePath(lastProgressSteps, moveMapToLine = true)
                         utils.showMsg("路径加载完成", true)
 
 
@@ -1114,22 +1117,23 @@ class MainFragment : Fragment() {
                     } catch (e: Exception) {
                         Log.e(tag, "路径规划失败", e)
                         if (token == lineLoadToken) {
-                            drawLinePath(null)   // 失败时退回本地路径，避免地图空白
+                            drawLinePath(null,)   // 失败时退回本地路径，避免地图空白
                         }
                     }
                 }
             } else {
-                drawLinePath(null)
+                drawLinePath(null,)
             }
         }
 
     }
 
 
-    private fun drawLinePath(onlineSteps: List<DrivingPlanning.Step>?) {
+    private fun drawLinePath(onlineSteps: List<DrivingPlanning.Step>?, moveMapToLine: Boolean = false) {
         linePathAndStationPointService.drawLinePaths(
             onlineSteps,
-            currentLine.name
+            currentLine.name,
+            moveMapToLine = moveMapToLine
         )
         // ★ 观察只注册一次
         if (!stationStateObserved) {
