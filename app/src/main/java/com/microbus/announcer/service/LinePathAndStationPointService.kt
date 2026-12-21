@@ -241,6 +241,8 @@ class LinePathAndStationPointService(context: Context) {
 
         Log.d("drawLinePath", "drawLinePath: ${linePathList.size}")
 
+        updView()
+
         // debug 模式：绘制每个 Step 的下标
         if (debug) {
             drawStepIndexMarkers(aMap, steps)
