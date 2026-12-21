@@ -73,16 +73,7 @@ class DrivingPlanning(context: Context) {
     ): String = withContext(Dispatchers.IO) {
 
         // 1. 解析出完整站点序列：origin -> wp1 -> ... -> destination
-        val waypointList: List<String> = waypoints
-            ?.split(";")
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?: emptyList()
-
-        val points = mutableListOf<String>()
-        points.add(origin)
-        points.addAll(waypointList)
-        points.add(destination)
+        val points = buildPointList(origin, destination, waypoints)
 
         // 2. 逐段请求（相邻站点为一段），收集每段的 Step 列表
         val segmentSteps = mutableListOf<List<Step>>()
@@ -101,20 +92,83 @@ class DrivingPlanning(context: Context) {
     }
 
     /**
-     * 驾车路径规划，直接返回解析好的 Step 列表
+     * 驾车路径规划，逐段请求，并在每段请求完成后通过 [onProgress] 返回当前完整路径。
+     *
+     * 进度快照中：
+     * - 已请求过的段使用实际获取到的 Step（缓存命中也算已获取；请求失败则使用该段的兜底 Step）；
+     * - 尚未请求的段先用仅含该段起点和终点的一个兜底 Step 占位。
+     *
+     * [onProgress] 在调用方的协程上下文中回调（请求本身在 IO 线程执行）。
      *
      * @param origin 起点 "经度,纬度"
      * @param destination 终点 "经度,纬度"
      * @param waypoints 途经点 "lon,lat;lon,lat;..."，可为 null
-     * @return 解析后的 Step 列表；失败或无步骤返回空列表
+     * @param onProgress 每段请求完成后的进度回调，参数为当前完整 Step 列表
+     * @return 所有分段请求完成后的最终 Step 列表
      */
     suspend fun planDrivingSteps(
         origin: String,
         destination: String,
-        waypoints: String?
+        waypoints: String?,
+        onProgress: ((List<Step>) -> Unit)? = null
     ): List<Step> {
-        val jsonStr = planDrivingRoute(origin, destination, waypoints)
-        return parseSteps(jsonStr)
+        val points = buildPointList(origin, destination, waypoints)
+        val segmentCount = (points.size - 1).coerceAtLeast(0)
+        val fetchedSegments = arrayOfNulls<List<Step>>(segmentCount)
+        var currentSteps: List<Step> = emptyList()
+
+        for (i in 0 until segmentCount) {
+            // 阻塞网络请求放到 IO 线程，回调留在调用方上下文（MainFragment 中即主线程）
+            fetchedSegments[i] = withContext(Dispatchers.IO) {
+                fetchSegmentSteps(points[i], points[i + 1], i)
+            }
+            currentSteps = buildProgressSteps(points, fetchedSegments)
+            onProgress?.invoke(currentSteps)
+        }
+
+        return currentSteps
+    }
+
+    /** 解析出完整站点序列：origin -> wp1 -> ... -> destination */
+    private fun buildPointList(
+        origin: String,
+        destination: String,
+        waypoints: String?
+    ): List<String> {
+        val waypointList: List<String> = waypoints
+            ?.split(";")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList()
+
+        val points = mutableListOf<String>()
+        points.add(origin)
+        points.addAll(waypointList)
+        points.add(destination)
+        return points
+    }
+
+    /**
+     * 组装当前进度下的完整 Step 列表：
+     * 已获取的段使用实际 Step，未获取的段用仅含该段起点和终点的 Step 占位。
+     * 每次快照都复制一份已获取段的 Step/polyline，避免绘制补点时反复修改同一批对象。
+     */
+    private fun buildProgressSteps(
+        points: List<String>,
+        fetchedSegments: Array<List<Step>?>
+    ): List<Step> {
+        val result = mutableListOf<Step>()
+        for (i in 0 until points.size - 1) {
+            val segmentSteps = fetchedSegments[i]
+            if (segmentSteps != null) {
+                result.addAll(segmentSteps.map { step ->
+                    step.copy(polyline = step.polyline.toList())
+                })
+            } else {
+                result.add(buildFallbackStep(points[i], points[i + 1], i))
+            }
+        }
+        return result
     }
 
     /**
