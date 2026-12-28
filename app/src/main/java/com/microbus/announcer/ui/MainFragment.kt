@@ -1067,7 +1067,7 @@ class MainFragment : Fragment() {
 
                 if (stationSnapshot.size < 2) {
                     // 站点不足，无法规划，直接画本地路径
-                    drawLinePath(null,)
+                    drawLinePath(null)
                     return
                 }
 
@@ -1086,7 +1086,7 @@ class MainFragment : Fragment() {
                         // ★ planDrivingSteps 必须是 suspend 函数；如果不是，
                         //   请改成 withContext(Dispatchers.IO) { ... } 包住回调/阻塞调用，
                         //   或者在 DrivingPlanning 里暴露 suspend 版本。
-                        var lastProgressSteps : List<DrivingPlanning.Step> = emptyList()
+                        var lastProgressSteps: List<DrivingPlanning.Step> = emptyList()
                         val steps = planner.planDrivingSteps(
                             origin = origin,
                             destination = dest,
@@ -1117,19 +1117,22 @@ class MainFragment : Fragment() {
                     } catch (e: Exception) {
                         Log.e(tag, "路径规划失败", e)
                         if (token == lineLoadToken) {
-                            drawLinePath(null,)   // 失败时退回本地路径，避免地图空白
+                            drawLinePath(null)   // 失败时退回本地路径，避免地图空白
                         }
                     }
                 }
             } else {
-                drawLinePath(null,)
+                drawLinePath(null)
             }
         }
 
     }
 
 
-    private fun drawLinePath(onlineSteps: List<DrivingPlanning.Step>?, moveMapToLine: Boolean = false) {
+    private fun drawLinePath(
+        onlineSteps: List<DrivingPlanning.Step>?,
+        moveMapToLine: Boolean = false
+    ) {
         linePathAndStationPointService.drawLinePaths(
             onlineSteps,
             currentLine.name,
@@ -1907,14 +1910,22 @@ class MainFragment : Fragment() {
 
         binding.mapContainer.setScrollView(binding.root)
 
+
+
         mapToCenter(false)
-
-
+        val busBitmapRatio = 120f / 260f
+        val busBitmapWidth = 18f
+        val busBitmap = utils.loadVectorBitmap(
+            requireContext(),
+            R.drawable.bus,
+            utils.dp2px(busBitmapWidth),
+            utils.dp2px(busBitmapWidth / busBitmapRatio)
+        )
         locationMarker = aMap.addMarker(
             MarkerOptions().position(currentLngLat).setFlat(true)
-                .icon(BitmapDescriptorFactory.fromResource(R.mipmap.location_marker))
+                .icon(BitmapDescriptorFactory.fromBitmap(busBitmap))
         )
-        locationMarker.setAnchor(0.5F, 0.57F)
+        locationMarker.setAnchor(0.5F, 0.5F)
 
 
         // 标点点击事件
@@ -2008,6 +2019,23 @@ class MainFragment : Fragment() {
 
             }
         }
+
+
+        // 点击兴趣点，添加地站点
+        aMap.setOnPOIClickListener { poi ->
+            if (utils.getIsClickPOIToAddStation()) {
+                val name = poi.name
+                val coordinate = poi.coordinate
+                Log.d("POI", "名称: $name, 坐标: ${coordinate.latitude}, ${coordinate.longitude}")
+                utils.showStationDialog(
+                    requireActivity(),
+                    "new",
+                    latLng = coordinate,
+                    isOrderLatLng = true, name = name
+                )
+            }
+        }
+
 
         aMap.setOnMapTouchListener {
             if (utils.getClickMapPauseAn()) {

@@ -81,6 +81,9 @@ import com.microbus.announcer.ui.font.GalanoGrotesqueBold
 import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import kotlin.text.iterator
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import androidx.appcompat.content.res.AppCompatResources
 
 class Utils(private val context: Context) {
 
@@ -299,6 +302,13 @@ class Utils(private val context: Context) {
      */
     fun getIsClickMapToAddStation(): Boolean {
         return prefs.getBoolean("clickMapToAddStation", false)
+    }
+
+    /**
+     * 从设置中获取是否通过点击兴趣点添加站点
+     */
+    fun getIsClickPOIToAddStation(): Boolean {
+        return prefs.getBoolean("clickPOIToAddStation", false)
     }
 
     /**
@@ -647,7 +657,8 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
         latLng: LatLng = LatLng(0.0, 0.0),
         isOrderLatLng: Boolean = false,
         onAddDone: () -> Unit = {},
-        onDelDone: () -> Unit = {}
+        onDelDone: () -> Unit = {},
+        name: String = ""
     ) {
 
         val stationDatabaseHelper = StationDatabaseHelper.getInstance(context)
@@ -675,6 +686,10 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             if (isOrderLatLng) {
                 binding.editTextLongitude.setText(latLng.longitude.toString())
                 binding.editTextLatitude.setText(latLng.latitude.toString())
+            }
+
+            if (name.isNotEmpty()) {
+                binding.editTextCnName.setText(name)
             }
 
             alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL).text = ""
@@ -1977,6 +1992,29 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             StationStatus.ON_ARRIVE -> "到站"
             else -> ""
         }
+    }
+
+    fun loadVectorBitmap(
+        context: Context,
+        resId: Int,
+        widthPx: Int,
+        heightPx: Int
+    ): Bitmap {
+        val drawable = AppCompatResources.getDrawable(context, resId)
+            ?: error("Drawable not found")
+
+        val bitmap = Bitmap.createBitmap(
+            widthPx,
+            heightPx,
+            Bitmap.Config.ARGB_8888
+        )
+
+        val canvas = Canvas(bitmap)
+
+        drawable.setBounds(0, 0, widthPx, heightPx)
+        drawable.draw(canvas)
+
+        return bitmap
     }
 
 }

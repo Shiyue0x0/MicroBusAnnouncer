@@ -115,6 +115,10 @@ MapSettings : Fragment() {
             mutableStateOf(utils.getIsClickMapToAddStation())
         }
 
+        val (clickPOIToAddStation, setClickPOIToAddStation) = remember {
+            mutableStateOf(utils.getIsClickPOIToAddStation())
+        }
+
         val (clickLocationButtonToCopyLngLat, setClickLocationButtonToCopyLngLat) = remember {
             mutableStateOf(utils.getIsClickLocationButtonToCopyLngLat())
         }
@@ -206,6 +210,14 @@ MapSettings : Fragment() {
                                     text = "添加位于点击位置的站点",
                                     icon = painterResource(id = R.drawable.add),
                                     key = "clickMapToAddStation",
+                                )
+                                SwitchItem(
+                                    clickPOIToAddStation,
+                                    setClickPOIToAddStation,
+                                    title = "点击兴趣点添加站点",
+                                    text = "添加地图上的兴趣点作为站点",
+                                    icon = painterResource(id = R.drawable.add),
+                                    key = "clickPOIToAddStation",
                                 )
                                 SwitchItem(
                                     clickLocationButtonToCopyLngLat,
