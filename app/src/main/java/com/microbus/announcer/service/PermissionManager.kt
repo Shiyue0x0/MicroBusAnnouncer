@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import pub.devrel.easypermissions.EasyPermissions
 import androidx.core.net.toUri
 
@@ -112,11 +113,12 @@ class PermissionManager(private val context: Context, private val activity: Acti
     /**
      * 申请所有文件访问权限
      */
-    fun requestManageFilesAccessPermission() {
+    fun requestManageFilesAccessPermission(context: Context) {
+        Log.d("requestManageFilesAccessPermission", "")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val intent =
                 Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-            intent.setData(("package:" + this::class.java.`package`?.name).toUri())
+            intent.setData(("package:" + context.packageName).toUri())
             activity.startActivityForResult(intent, REQUEST_MANAGE_FILES_ACCESS)
         } else {
             requestNormalPermission()

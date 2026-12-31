@@ -81,10 +81,7 @@ import com.microbus.announcer.ui.font.GalanoGrotesqueBold
 import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import kotlin.text.iterator
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.widget.ArrayAdapter
-import android.widget.AutoCompleteTextView
 import androidx.appcompat.content.res.AppCompatResources
 
 class Utils(private val context: Context) {
@@ -1132,7 +1129,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                 .setMessage(context.getString(R.string.request_manage_files_access_permission_text))
                 .setPositiveButton(context.getString(R.string.request_manage_files_access_permission_to_grant)) { _, _ ->
                     val permissionManager = PermissionManager(context, activity)
-                    permissionManager.requestManageFilesAccessPermission()
+                    permissionManager.requestManageFilesAccessPermission(context)
                 }.setNegativeButton(context.getString(android.R.string.cancel), null).create()
                 .show()
         }
