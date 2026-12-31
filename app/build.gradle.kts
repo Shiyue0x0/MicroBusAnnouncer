@@ -21,7 +21,7 @@ android {
         applicationId = "com.microbus.announcer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 332
+        versionCode = 333
         versionName =
             versionCode.toString().toCharArray().joinToString(".") + "-" + LocalDateTime.now()
                 //noinspection WrongGradleMethod

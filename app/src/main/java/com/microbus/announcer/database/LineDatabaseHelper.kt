@@ -80,6 +80,28 @@ class LineDatabaseHelper private constructor(
         }
     }
 
+    private var schemaChecked = false
+
+    override fun onOpen(db: SQLiteDatabase?) {
+        super.onOpen(db)
+        db ?: return
+        if (schemaChecked) return
+
+        synchronized(this) {
+            if (schemaChecked) return
+
+            // Version 2
+            addColumnIfNotExists(db, "isRingRoute", "BOOLEAN DEFAULT 0")
+            // Version 4
+            addColumnIfNotExists(db, "cloudId", "VARCHAR DEFAULT ''")
+            // Version 5
+            addColumnIfNotExists(db, "upCloudLineStation", "VARCHAR DEFAULT ''")
+            addColumnIfNotExists(db, "downCloudLineStation", "VARCHAR DEFAULT ''")
+
+            schemaChecked = true
+        }
+    }
+
     private fun addColumnIfNotExists(
         db: SQLiteDatabase?,
         columnName: String,
@@ -101,6 +123,27 @@ class LineDatabaseHelper private constructor(
             Log.d(tag, "数据库升级：已添加列 $columnName")
         } else {
             Log.d(tag, "列 $columnName 已存在，跳过")
+        }
+    }
+
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean {
+        var cursor: Cursor? = null
+        return try {
+            cursor = db.rawQuery("PRAGMA table_info($table);", null)
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIdx).equals(column, ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        } catch (e: Exception) {
+            Log.e(tag, "检查列 $column 失败: ${e.message}")
+            false
+        } finally {
+            cursor?.close()
         }
     }
 

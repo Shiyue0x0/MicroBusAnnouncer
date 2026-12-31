@@ -83,6 +83,8 @@ import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import kotlin.text.iterator
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import androidx.appcompat.content.res.AppCompatResources
 
 class Utils(private val context: Context) {
@@ -677,7 +679,17 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                 .setTitle(if (type == "new") "新增站点" else "更新站点")
                 .create()
 
+        val options = context.resources.getStringArray(R.array.line_type_options)
+        val adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, options)
 
+        val autoComplete = binding.editTextType
+        autoComplete.setAdapter(adapter)
+        autoComplete.setText("B：公交", false) // 默认选中 B
+
+        // 可选：禁止手动输入，只能从下拉选
+        autoComplete.setOnItemClickListener { _, _, _, _ ->
+            // 选择后的处理
+        }
 
         if (type == "new") {
 
@@ -698,7 +710,11 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
 
             binding.editTextCnName.setText(oldStation.cnName)
             binding.editTextEnName.setText(oldStation.enName)
-            binding.editTextType.setText(oldStation.type)
+
+            val options = context.resources.getStringArray(R.array.line_type_options)
+            val lineTypeText = options.firstOrNull { it.startsWith(oldStation.type) } ?: ""
+            binding.editTextType.setText(lineTypeText, false)
+
             binding.editTextLongitude.setText(oldStation.longitude.toString())
             binding.editTextLatitude.setText(oldStation.latitude.toString())
 
@@ -711,6 +727,39 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
                     alertDialog.dismiss()
                     onDelDone()
                 }
+        }
+
+        // 把中文名称翻译成英文名称
+        binding.btnTranslate.setOnClickListener {
+
+            val cnName = binding.editTextCnName.text.toString()
+
+            if (cnName.isBlank()) {
+                showMsg("请先输入中文名称")
+                return@setOnClickListener
+            }
+
+            Log.d("Translate", "正在翻译：$cnName")
+            binding.btnTranslate.text = "正在翻译"
+            binding.btnTranslate.isEnabled = false
+
+            val translationService = TranslationService.getInstance(context)
+            translationService.requestTranslation(
+                Station(cnName = cnName),
+                onSuccess = { translated ->
+                    Log.d("Translate", "翻译结果：$translated")
+                    binding.btnTranslate.isEnabled = true
+                    showMsg("翻译完成")
+                    binding.editTextEnName.setText(translated)
+                    binding.btnTranslate.text = context.getString(R.string.translate_en)
+                },
+                onFailure = { e ->
+                    Log.e("Translate", "翻译失败", e)
+                    binding.btnTranslate.isEnabled = true
+                    showMsg("翻译失败：${e?.message}")
+                }
+            )
+
         }
 
         // 获取当前位置
@@ -747,7 +796,7 @@ GET https://api.mymemory.translated.net/get?q={{text}}&langpair=zh-CN|en""".trim
             .setOnClickListener {
                 val cnName = binding.editTextCnName.text.toString()
                 val enName = binding.editTextEnName.text.toString()
-                val stationType = binding.editTextType.text.toString()
+                val stationType = binding.editTextType.text.toString().take(1)
 
                 if (cnName == "") {
                     this.showMsg("请填写中文名称")

@@ -37,7 +37,8 @@ class StationDatabaseHelper private constructor(
                 "longitude DOUBLE NOT NULL," +
                 "latitude DOUBLE NOT NULL," +
                 "type VARCHAR DEFAULT 'B'," +
-                "bearing DOUBLE DEFAULT -1.0);"
+                "bearing DOUBLE DEFAULT -1.0," +
+                "cloudId VARCHAR DEFAULT '');"
         db!!.execSQL(sql)
         Log.d(tag, "已创建表 $tableName")
     }
@@ -50,7 +51,7 @@ class StationDatabaseHelper private constructor(
                 val alterSql = "ALTER TABLE $tableName ADD COLUMN bearing DOUBLE DEFAULT 0.0;"
                 db?.execSQL(alterSql)
                 Log.d(tag, "数据库升级：已添加列 bearing")
-            } catch (e: SQLException) {
+            } catch (_: SQLException) {
                 // 列已存在时忽略异常（保证向下兼容）
                 Log.d(tag, "列 bearing 已存在，跳过添加")
             }
@@ -62,12 +63,64 @@ class StationDatabaseHelper private constructor(
                 val alterSql = "ALTER TABLE $tableName ADD COLUMN cloudId VARCHAR DEFAULT '';"
                 db?.execSQL(alterSql)
                 Log.d(tag, "数据库升级：已添加列 cloudId")
-            } catch (e: SQLException) {
+            } catch (_: SQLException) {
                 // 列已存在时忽略异常（保证向下兼容）
                 Log.d(tag, "列 cloudId 已存在，跳过添加")
             }
         }
 
+    }
+
+    override fun onOpen(db: SQLiteDatabase?) {
+        super.onOpen(db)
+        db ?: return
+
+        // 自愈：确保 bearing / cloudId 列存在
+        ensureColumn(db, "bearing", "DOUBLE DEFAULT -1.0")
+        ensureColumn(db, "cloudId", "VARCHAR DEFAULT ''")
+    }
+
+    /**
+     * 若表中不存在指定列，则自动 ALTER TABLE ADD COLUMN。
+     * @param db      数据库
+     * @param column  列名
+     * @param definition 列定义（不含列名），如 "DOUBLE DEFAULT -1.0"
+     */
+    private fun ensureColumn(db: SQLiteDatabase, column: String, definition: String) {
+        if (!hasColumn(db, tableName, column)) {
+            try {
+                db.execSQL("ALTER TABLE $tableName ADD COLUMN $column $definition;")
+                Log.d(tag, "自愈：已为表 $tableName 添加列 $column")
+            } catch (e: SQLException) {
+                // 并发或已存在时忽略
+                Log.d(tag, "列 $column 已存在或添加失败，跳过: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 判断表中是否存在某列。
+     * 用 PRAGMA table_info 查询，避免依赖异常捕获。
+     */
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean {
+        var cursor: Cursor? = null
+        return try {
+            cursor = db.rawQuery("PRAGMA table_info($table);", null)
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIdx).equals(column, ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        } catch (e: Exception) {
+            Log.e(tag, "检查列 $column 失败: ${e.message}")
+            false
+        } finally {
+            cursor?.close()
+        }
     }
 
     fun insert(station: Station): Long {
